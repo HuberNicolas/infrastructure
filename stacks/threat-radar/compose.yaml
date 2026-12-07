@@ -7,7 +7,9 @@
 #
 # Coolify: resource type "Docker Compose", this file, tag threat-radar, domain
 #   frontend → protocol https, domain threat-radar.<domain>, port 8080
-#   environment: BASIC_AUTH_USER, BASIC_AUTH_PASSWORD
+#   environment: BASIC_AUTH_USER, BASIC_AUTH_PASSWORD (required); optional for the backend: ADMIN_TOKEN (pipeline
+#   controls in the UI), LLM_PROVIDER, LLM_MODEL, ANTHROPIC_API_KEY or OPENROUTER_API_KEY (classification runs only with
+#   a key), CLASSIFY_*, EMBED_*. Empty values keep the defaults of the app.
 
 services:
   frontend:
@@ -33,6 +35,18 @@ services:
       - "8000"
     volumes:
       - backend-data:/data
+    environment:
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+      - LLM_PROVIDER=${LLM_PROVIDER:-}
+      - LLM_MODEL=${LLM_MODEL:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - CLASSIFY_ENABLED=${CLASSIFY_ENABLED:-}
+      - CLASSIFY_DAILY_BUDGET_USD=${CLASSIFY_DAILY_BUDGET_USD:-}
+      - CLASSIFY_MAX_POSTS_PER_RUN=${CLASSIFY_MAX_POSTS_PER_RUN:-}
+      - EMBED_PROVIDER=${EMBED_PROVIDER:-}
+      - EMBED_MODEL=${EMBED_MODEL:-}
+      - EMBED_DIMENSIONS=${EMBED_DIMENSIONS:-}
     deploy:
       resources:
         limits:
