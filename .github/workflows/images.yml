@@ -113,6 +113,7 @@ jobs:
           context: source/${{ matrix.image.context }}
           file: ${{ matrix.image.dockerfile }}
           build-contexts: ${{ matrix.image.build_contexts }}
+          build-args: ${{ matrix.image.build_args }}
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

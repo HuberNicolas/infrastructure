@@ -1,0 +1,130 @@
+# ComBaCaL SupplyManager (preview): Symfony admin panel, CCW app (Vite), CouchDB and MariaDB with demo data.
+# The database starts from the fixtures of the admin panel (images/combacal-db); logins: admin, hf1, hf2 and ccw1 to
+# ccw4, password qwer1234. There is no CHT service: "recalculate tasks" in the admin panel does not work without it.
+#
+# Coolify: resource type "Docker Compose", this file, domains
+#   admin   → protocol https, domain combacal-admin.<domain>, port 80
+#   ccw     → protocol https, domain combacal.<domain>, port 8080
+#   couchdb → protocol https, domain combacal-couchdb.<domain>, port 5984
+# The CCW image has the admin panel's address built in (VITE_BACKEND_URL in images/catalog.json); change it there
+# when the domain changes. SERVICE_PASSWORD_* and SERVICE_BASE64_* are generated once by Coolify and kept across
+# deployments. The database runs the demo dump only on an empty volume; to reset the data, delete the volume
+# database-data (and couchdb-data, the CouchDB users are created on every start).
+
+services:
+  admin:
+    image: ghcr.io/hubernicolas/combacal-admin-panel:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      # Declares the public URL of this service on port 80 (Coolify magic variable)
+      PUBLIC_URL: ${SERVICE_URL_ADMIN_80}
+      APP_SECRET: ${SERVICE_BASE64_64_APPSECRET}
+      # Traefik is the only proxy in front of the container
+      TRUSTED_PROXIES: private_ranges
+      DB_HOST: database
+      DB_ROOT_PASSWORD: ${SERVICE_PASSWORD_MARIADBROOT}
+      DATABASE_URL: mysql://root:${SERVICE_PASSWORD_MARIADBROOT}@database:3306/supplymanager?serverVersion=10.11.0-MariaDB&charset=utf8mb4
+      # The server reaches CouchDB inside the stack network, the CCW app in the browser through the public URL
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_PUBLIC_URL: ${SERVICE_URL_COUCHDB}
+      COUCHDB_CORS_ORIGINS: ${SERVICE_URL_CCW}
+      COUCHDB_ADMIN_USERNAME: admin
+      COUCHDB_ADMIN_PASSWORD: ${SERVICE_PASSWORD_COUCHDB}
+      # Only the CCW app calls the API from another origin
+      CORS_ALLOW_ORIGIN: ^${SERVICE_URL_CCW}$$
+      # Protects the private key in the config/jwt volume
+      JWT_PASSPHRASE: ${SERVICE_PASSWORD_JWT}
+      # The database comes from the dump; only the CouchDB users ccw1 to ccw4 are created on start
+      LOAD_FIXTURES: "0"
+      DEMO_COUCHDB_USERS: "1"
+      # No CHT in the preview; no Telegram or Sentry
+      CHT_BASEL_URL: ""
+      CHT_BASEL_ADMIN: ""
+      CHT_BASEL_PASSWORD: ""
+      TELEGRAM_DSN: null://null
+      SENTRY_DSN: ""
+    volumes:
+      - admin-jwt:/var/www/html/config/jwt
+    depends_on:
+      database:
+        condition: service_healthy
+      couchdb:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  ccw:
+    image: ghcr.io/hubernicolas/combacal-ccw:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      - SERVICE_URL_CCW_8080
+    deploy:
+      resources:
+        limits:
+          memory: 32M
+
+  couchdb:
+    image: couchdb:3.5
+    restart: unless-stopped
+    expose:
+      - "5984"
+    environment:
+      PUBLIC_URL: ${SERVICE_URL_COUCHDB_5984}
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: ${SERVICE_PASSWORD_COUCHDB}
+    configs:
+      - source: couchdb-ini
+        target: /opt/couchdb/etc/local.d/combacal.ini
+    volumes:
+      - couchdb-data:/opt/couchdb/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:5984/_up"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  database:
+    image: ghcr.io/hubernicolas/combacal-db:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${SERVICE_PASSWORD_MARIADBROOT}
+      MARIADB_DATABASE: supplymanager
+    volumes:
+      - database-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+# Same settings as docker/couchdb.ini in combacal-admin-panel: CouchDB reads the authentication handlers only at
+# start, so they cannot be set through its API
+configs:
+  couchdb-ini:
+    content: |
+      [chttpd]
+      authentication_handlers = {chttpd_auth, cookie_authentication_handler}, {chttpd_auth, jwt_authentication_handler}, {chttpd_auth, default_authentication_handler}
+
+      [jwt_auth]
+      required_claims = exp
+
+volumes:
+  admin-jwt:
+  couchdb-data:
+  database-data:
