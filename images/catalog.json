@@ -49,5 +49,27 @@
     "repository": "HuberNicolas/threat-radar",
     "context": "frontend",
     "dockerfile": "source/frontend/Dockerfile"
+  },
+  {
+    "name": "combacal-admin-panel",
+    "stack": "combacal",
+    "repository": "HuberNicolas/combacal-admin-panel",
+    "context": ".",
+    "dockerfile": "source/Dockerfile"
+  },
+  {
+    "name": "combacal-ccw",
+    "stack": "combacal",
+    "repository": "HuberNicolas/combacal-ccw",
+    "context": ".",
+    "dockerfile": "source/Dockerfile",
+    "build_args": "VITE_BACKEND_URL=https://combacal-admin.169.58.124.58.sslip.io/api"
+  },
+  {
+    "name": "combacal-db",
+    "stack": "combacal",
+    "repository": "HuberNicolas/infrastructure",
+    "context": "images/combacal-db",
+    "dockerfile": "source/images/combacal-db/Dockerfile"
   }
 ]
