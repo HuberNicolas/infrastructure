@@ -9,7 +9,7 @@
 #   frontend → protocol https, domain threat-radar.<domain>, port 8080
 #   environment: BASIC_AUTH_USER, BASIC_AUTH_PASSWORD (required); optional for the backend: ADMIN_TOKEN (pipeline
 #   controls in the UI), LLM_PROVIDER, LLM_MODEL, ANTHROPIC_API_KEY or OPENROUTER_API_KEY (classification runs only with
-#   a key), CLASSIFY_*, EMBED_*. Empty values keep the defaults of the app.
+#   a key), CLASSIFY_*, EMBED_*, HEINRICH_* (HEINRICH_UPLOAD_TOKEN for the local push CLI). Empty values keep the defaults of the app.
 
 services:
   frontend:
@@ -47,6 +47,21 @@ services:
       - EMBED_PROVIDER=${EMBED_PROVIDER:-}
       - EMBED_MODEL=${EMBED_MODEL:-}
       - EMBED_DIMENSIONS=${EMBED_DIMENSIONS:-}
+      - HEINRICH_ENABLED=${HEINRICH_ENABLED:-}
+      - HEINRICH_UPDATE_HOUR_UTC=${HEINRICH_UPDATE_HOUR_UTC:-}
+      - HEINRICH_DAILY_BUDGET_USD=${HEINRICH_DAILY_BUDGET_USD:-}
+      - HEINRICH_LLM_MODEL=${HEINRICH_LLM_MODEL:-}
+      - HEINRICH_PRICE_INPUT_PER_MTOK=${HEINRICH_PRICE_INPUT_PER_MTOK:-}
+      - HEINRICH_PRICE_OUTPUT_PER_MTOK=${HEINRICH_PRICE_OUTPUT_PER_MTOK:-}
+      - HEINRICH_MAX_FETCH_PER_RUN=${HEINRICH_MAX_FETCH_PER_RUN:-}
+      - HEINRICH_FETCH_DELAY_SECONDS=${HEINRICH_FETCH_DELAY_SECONDS:-}
+      - HEINRICH_MAX_SYNTH_PER_RUN=${HEINRICH_MAX_SYNTH_PER_RUN:-}
+      - HEINRICH_EMBEDDINGS=${HEINRICH_EMBEDDINGS:-}
+      - HEINRICH_MIN_COSINE=${HEINRICH_MIN_COSINE:-}
+      - HEINRICH_UPLOAD_TOKEN=${HEINRICH_UPLOAD_TOKEN:-}
+      - HEINRICH_YT_PROXY_URL=${HEINRICH_YT_PROXY_URL:-}
+      - EMBED_PRICE_PER_MTOK=${EMBED_PRICE_PER_MTOK:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
     deploy:
       resources:
         limits:
