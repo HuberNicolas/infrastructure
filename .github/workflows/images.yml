@@ -132,8 +132,8 @@ jobs:
   deploy:
     needs: [plan, build]
     runs-on: ubuntu-latest
-    # Deploys only when Coolify is connected (repository variable COOLIFY_URL, secret COOLIFY_TOKEN)
-    if: vars.COOLIFY_URL != ''
+    # Deploys only when Coolify is connected and auto-deploy is enabled (COOLIFY_URL, COOLIFY_DEPLOY_ENABLED, COOLIFY_TOKEN)
+    if: vars.COOLIFY_URL != '' && vars.COOLIFY_DEPLOY_ENABLED == 'true'
     strategy:
       matrix:
         stack: ${{ fromJSON(needs.plan.outputs.stacks) }}
@@ -141,6 +141,6 @@ jobs:
       - name: Deploy ${{ matrix.stack }}
         # Deploys every Coolify resource tagged with the stack name
         run: >
-          curl --fail-with-body --silent --show-error
+          curl --fail-with-body --silent --show-error --request POST
           --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}"
           "${{ vars.COOLIFY_URL }}/api/v1/deploy?tag=${{ matrix.stack }}"
