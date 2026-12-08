@@ -4,3 +4,8 @@
 !stacks/ci.env
 
 .DS_Store
+
+# Security audit results: kept in the private repository infrastructure-audit
+specs/security-audit/
+findings.md
+server.txt
