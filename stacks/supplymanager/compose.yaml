@@ -1,0 +1,136 @@
+# SupplyManager (private repositories HuberNicolas/combacal-supplymanager and HuberNicolas/combacal-cht-mock):
+# supplies, stock and orders for community care workers. The frontend (nginx, 8080) serves the admin panel under /
+# and the care-worker app under /ccw/, and forwards /api/ to http://backend:8000 and /couchdb/ to http://couchdb:5984.
+# The backend keeps its SQLite data in /data and seeds itself only while the database is empty. demo-data fills the
+# CHT database and the care-worker inventories on an empty stack and then exits.
+# Both source repositories are private: the Images workflow needs the secret SOURCE_REPOS_TOKEN with read access to
+# HuberNicolas/combacal-supplymanager and HuberNicolas/combacal-cht-mock.
+#
+# Coolify: resource type "Docker Compose", this file, tag supplymanager, domain
+#   frontend → protocol https, domain supplymanager.<domain>, port 8080
+# Variables from Coolify: JWT_SECRET (SERVICE_BASE64_64_JWT), COUCHDB_ADMIN_PASSWORD and COUCHDB_PASSWORD
+#   (SERVICE_PASSWORD_COUCHDB), CHT_PASSWORD (SERVICE_PASSWORD_CHT), PUBLIC_URL (SERVICE_URL_FRONTEND).
+#   Optional: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (empty = off). demo-data keeps the seed's admin password.
+
+services:
+  frontend:
+    image: ghcr.io/hubernicolas/supplymanager-frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      # Declares the public URL of this service on port 8080 (Coolify magic variable)
+      - SERVICE_URL_FRONTEND_8080
+    depends_on:
+      backend:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  backend:
+    image: ghcr.io/hubernicolas/supplymanager-backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - "8000"
+    volumes:
+      - backend-data:/data
+    environment:
+      DATABASE_URL: sqlite:////data/supplymanager.db
+      LOG_FILE: /data/supplymanager.log
+      JWT_SECRET: ${SERVICE_BASE64_64_JWT}
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_ADMIN_USERNAME: admin
+      COUCHDB_ADMIN_PASSWORD: ${SERVICE_PASSWORD_COUCHDB}
+      CHT_URL: http://cht:5984
+      CHT_USERNAME: admin
+      CHT_PASSWORD: ${SERVICE_PASSWORD_CHT}
+      PUBLIC_URL: ${SERVICE_URL_FRONTEND}
+      SYNC_INTERVAL_MINUTES: "60"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  couchdb:
+    image: ghcr.io/hubernicolas/supplymanager-couchdb:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: ${SERVICE_PASSWORD_COUCHDB}
+    volumes:
+      - couchdb-data:/opt/couchdb/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:5984/_up"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  cht:
+    image: couchdb:3.5
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: ${SERVICE_PASSWORD_CHT}
+    volumes:
+      - cht-data:/opt/couchdb/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:5984/_up"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  demo-data:
+    image: ghcr.io/hubernicolas/combacal-cht-mock:${IMAGE_TAG:-latest}
+    restart: "no"
+    environment:
+      CHT_URL: http://cht:5984
+      CHT_ADMIN: admin
+      CHT_PASSWORD: ${SERVICE_PASSWORD_CHT}
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_ADMIN: admin
+      COUCHDB_PASSWORD: ${SERVICE_PASSWORD_COUCHDB}
+      API_URL: http://backend:8000/api
+      ADMIN_USER: admin
+    depends_on:
+      cht:
+        condition: service_healthy
+      couchdb:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  backend-data:
+  couchdb-data:
+  cht-data:

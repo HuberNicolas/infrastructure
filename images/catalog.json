@@ -49,5 +49,33 @@
     "repository": "HuberNicolas/threat-radar",
     "context": "frontend",
     "dockerfile": "source/frontend/Dockerfile"
+  },
+  {
+    "name": "supplymanager-backend",
+    "stack": "supplymanager",
+    "repository": "HuberNicolas/combacal-supplymanager",
+    "context": "backend",
+    "dockerfile": "source/backend/Dockerfile"
+  },
+  {
+    "name": "supplymanager-frontend",
+    "stack": "supplymanager",
+    "repository": "HuberNicolas/combacal-supplymanager",
+    "context": "frontend",
+    "dockerfile": "source/frontend/Dockerfile"
+  },
+  {
+    "name": "supplymanager-couchdb",
+    "stack": "supplymanager",
+    "repository": "HuberNicolas/combacal-supplymanager",
+    "context": ".",
+    "dockerfile": "source/docker/couchdb/Dockerfile"
+  },
+  {
+    "name": "combacal-cht-mock",
+    "stack": "supplymanager",
+    "repository": "HuberNicolas/combacal-cht-mock",
+    "context": ".",
+    "dockerfile": "source/Dockerfile"
   }
 ]
