@@ -20,6 +20,7 @@
 | **SDG Tag Heroes** | Master's thesis, UZH | Nuxt 3 · FastAPI · PyTorch · MariaDB · MongoDB · Qdrant | `sdg-tag-heroes.<domain>` |
 | **Tower Defense Remastered** | The 2021 game, rewritten in 2026 | Vite · React 19 · TypeScript (static) | `towers.<domain>` |
 | **OkCupid Explorer** | Group project, UZH, 2022, rebuilt in 2026 | Vite · Vue 3 · ECharts (static) | `okcupid-explorer.<domain>` |
+| **SupplyManager** | ComBaCaL, UZH, rebuilt in 2026 | Vue 3 · FastAPI · SQLite · CouchDB | `supplymanager.<domain>` |
 
 Also on the server, not public: [Hermes Agent](https://github.com/NousResearch/hermes-agent), a personal AI agent
 reached through Telegram, contained to its own container and the internet ([concept and security model](docs/hermes-agent.md)).
@@ -113,6 +114,7 @@ Memory budget on the 12 GB server (limits in the compose files):
 | SDG Tag Heroes: API (PyTorch, sentence-transformers) | 4 GB |
 | SDG Tag Heroes: MariaDB · MongoDB · Qdrant · frontend | 1 · 2 · 1.5 · 0.25 GB |
 | Tower Defense Remastered · OkCupid Explorer | 32 MB each |
+| SupplyManager: frontend · backend · CouchDB, CHT, demo-data | 64 MB · 512 MB · 3 × 256 MB (≈ 1.3 GB) |
 | Hermes Agent (the model runs at the provider) | 2 GB |
 
 The limits are ceilings, not reservations; the real use is lower, and 4 GB of swap absorbs peaks.
