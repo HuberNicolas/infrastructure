@@ -40,7 +40,9 @@ RUN cd /tmp \
 # /usr/local/bin, owned by root: its self-update cannot replace it, a new version comes with a new image
 RUN curl -fsSL -o /usr/local/bin/herdr \
     "https://github.com/herdrdev/herdr/releases/download/v${HERDR_VERSION}/herdr-linux-x86_64" \
- && echo "${HERDR_SHA256}  /usr/local/bin/herdr" | sha256sum -c - \
+ && printf '%s  %s\n' "${HERDR_SHA256}" /usr/local/bin/herdr > /tmp/herdr.sha256 \
+ && sha256sum -c /tmp/herdr.sha256 \
+ && rm /tmp/herdr.sha256 \
  && chmod 755 /usr/local/bin/herdr
 
 # Setup helpers: tokens are typed in hidden, never passed as arguments (see docs/hermes-agent.md)
