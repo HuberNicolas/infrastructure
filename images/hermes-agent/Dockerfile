@@ -11,6 +11,9 @@ FROM nousresearch/hermes-agent:v0.21.6
 
 ARG CLAUDE_CODE_VERSION=2.1.312
 ARG GH_VERSION=2.103.3
+# herdr publishes no checksum file: the hash is GitHub's digest of the release asset (gh release view --json assets)
+ARG HERDR_VERSION=0.9.5
+ARG HERDR_SHA256=14d9e8bc8b4a9e0118d77c32266f76d461f09b40342eb23752960bd89f59929d
 
 # The base image starts as root: its init (s6) sets up the volume and drops to the hermes user
 # hadolint ignore=DL3002,DL3008
@@ -33,6 +36,13 @@ RUN cd /tmp \
  && install -m 755 "gh_${GH_VERSION}_linux_amd64/bin/gh" /usr/local/bin/gh \
  && rm -rf /tmp/gh_*
 
+# herdr, a terminal multiplexer for coding agents, from its release, checked against the pinned hash. It lies in
+# /usr/local/bin, owned by root: its self-update cannot replace it, a new version comes with a new image
+RUN curl -fsSL -o /usr/local/bin/herdr \
+    "https://github.com/herdrdev/herdr/releases/download/v${HERDR_VERSION}/herdr-linux-x86_64" \
+ && echo "${HERDR_SHA256}  /usr/local/bin/herdr" | sha256sum -c - \
+ && chmod 755 /usr/local/bin/herdr
+
 # Setup helpers: tokens are typed in hidden, never passed as arguments (see docs/hermes-agent.md)
 COPY --chmod=755 bin/ /usr/local/bin/
 
@@ -46,4 +56,4 @@ RUN chmod 755 /etc/claude-code /etc/claude-code/hooks \
  && cp /tmp/git_guard_test.py /etc/claude-code/hooks/ \
  && /usr/bin/python3 /etc/claude-code/hooks/git_guard_test.py \
  && rm /etc/claude-code/hooks/git_guard_test.py /tmp/git_guard_test.py \
- && claude --version && gh --version && tmux -V
+ && claude --version && gh --version && tmux -V && herdr --version

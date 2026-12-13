@@ -151,8 +151,8 @@ in the container (`claude -p "…"`, `claude -c -p "…"` to continue). Claude C
 subscription: a token from `claude setup-token`, which Anthropic's terms allow for the unmodified Claude Code binary.
 Using the subscription directly as Hermes' model would not be allowed; Hermes itself stays on OpenRouter.
 
-The image [`images/hermes-agent`](../images/hermes-agent/Dockerfile) adds Claude Code, the GitHub CLI and tmux to the
-official image, plus:
+The image [`images/hermes-agent`](../images/hermes-agent/Dockerfile) adds Claude Code, the GitHub CLI, tmux and herdr to
+the official image, plus:
 
 | Part | What it does |
 |---|---|
@@ -176,6 +176,25 @@ Hermes runs tool commands with `terminal.home_mode: real`, so they see the same 
 Setup steps, the daily workflow from the phone and prompts are in the private handbook repository
 `HuberNicolas/vps-dev-handbook`; the skills Claude Code uses (`spec-pipeline`, `decision-log`, `ste-writing`) are in
 `HuberNicolas/claude-skills` and copied to `/opt/data/.claude/` in the volume.
+
+## herdr
+
+[herdr](https://github.com/herdrdev/herdr) (Apache-2.0) is a terminal multiplexer for coding agents: Claude Code and
+others run in panes and keep running when the SSH connection drops. It runs only in this container, never on the
+host: there every agent it starts would act as root on the server, past the `egress-guard`. Here they get the
+container's limits (UID 10000, internet only, git guard, bot account).
+
+```bash
+ssh -t root@169.58.124.58 'docker exec -it -u hermes $(docker ps -qf name=^hermes-) herdr'
+```
+
+- **No network port.** Client, server and API talk through Unix sockets readable by the owner only.
+- **Pinned version.** The binary comes from the GitHub release, checked against a SHA-256 in the Dockerfile
+  (`HERDR_VERSION`, `HERDR_SHA256`). Dependabot does not raise it: update both by hand from
+  `gh release view -R herdrdev/herdr --json assets` (the asset's `digest`). Its self-update cannot replace the
+  binary, which belongs to root.
+- **No plugins.** Plugins run with the agents' rights and read what the agents do; install none without checking
+  the source first.
 
 ## Operations
 
