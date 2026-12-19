@@ -25,8 +25,10 @@ ausgewählte Kalender als ICS. Private Termine bleiben in Proton.
 - **FR-3** Hermes erreicht Davis über das Stack-Netz auf genau einem Port (9000). Alle anderen Sperren des
   `egress-guard` gelten für Hermes weiter.
 - **FR-4** Die Datenbank hat keine Route nach aussen und keinen veröffentlichten Port.
-- **FR-5** Das Dashboard `/dashboard` ist von aussen nicht frei erreichbar (zusätzlicher Basic-Auth-Schutz in Traefik
-  oder IP-Sperre).
+- **FR-5** Von aussen sind nur `/dav` und `/.well-known` erreichbar. Alles andere (Status-Seite, `/login`,
+  `/dashboard`, `/api`) antwortet von aussen mit 403; das Dashboard erreicht Nicolas nur über einen SSH-Tunnel.
+  (Geändert 2026-12-19: zuerst Basic Auth geplant; Coolify setzt Variablen in Labels nicht ein, und `/login` lag
+  ausserhalb von `/dashboard`.)
 - **FR-6** Logins auf `/dav` sind in Traefik pro IP rate-limitiert.
 - **FR-7** Es gibt die Benutzer `nicolas`, `hermes` und `skripte`. `hermes` und `skripte` haben keine eigenen
   Kalender und schreiben nur in freigegebene Kalender von `nicolas`.
@@ -52,7 +54,8 @@ ausgewählte Kalender als ICS. Private Termine bleiben in Proton.
 - **AC-3** (FR-3, NFR-5) Gegeben Hermes läuft, wenn im Container `curl -s -o /dev/null -w '%{http_code}' http://davis:9000/dav/`,
   dann `401`. Wenn `curl -m 5 http://davis-db:3306` oder ein anderer Container, dann Timeout.
   Prüfung: `docker exec` in den Hermes-Container.
-- **AC-4** (FR-5) Gegeben ein Client ohne Dashboard-Zugangsdaten, wenn `GET /dashboard`, dann `401` oder `403`.
+- **AC-4** (FR-5) Gegeben ein Client von aussen, wenn `GET /`, `/login` oder `/dashboard`, dann `403`; `/dav/`
+  liefert `401`. Über den SSH-Tunnel liefert `/login` die Login-Seite.
 - **AC-5** (FR-6) Gegeben 30 fehlerhafte Logins in 10 s, dann antwortet Traefik mit `429`.
 - **AC-6** (FR-7, FR-8) Gegeben Benutzer `hermes`, wenn er per CalDAV in `reisen-*` schreibt, dann `201`; wenn er
   in einen nicht freigegebenen Kalender schreibt, dann `403`.

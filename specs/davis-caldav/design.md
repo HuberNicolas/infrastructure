@@ -20,7 +20,7 @@
 | Ort | Im Stack `hermes-agent` (Q-2, entschieden) | Gleiches Netz wie Hermes ohne Coolify-Netz-Tricks |
 | Netz-Ausnahme | `br_netfilter` laden + Label auf Davis, ACCEPT-Regel vor DROP (Q-1, entschieden) | Ohne das Modul greift die Sperre im eigenen Netz gar nicht (Test 2026-12-19) |
 | Migrationen | Einmalig von Hand, danach bei Updates | Davis migriert nicht beim Start; Befehl in `docs/davis.md` |
-| Dashboard-Schutz | Traefik-Middleware `basicauth` nur auf Pfad `/dashboard` (eigener Router mit `PathPrefix`) | Davis hat keine 2FA; zweite Hürde |
+| Admin-Schutz | Router für `/dav` + `/.well-known` (Priorität 2000, Rate-Limit); Router für den Rest des Hosts (Priorität 1000) mit `ipallowlist 127.0.0.1/32` → 403. Dashboard nur per SSH-Tunnel | Davis hat keine 2FA; Coolify setzt `${VAR}` in Labels nicht ein (Basic Auth scheiterte, Test 2026-12-19) |
 | Rate-Limit | Traefik-Middleware `ratelimit` (average 10, burst 20) auf dem ganzen Host | Davis hat keine Sperre bei Fehlversuchen |
 | Benutzer | `nicolas`, `hermes`, `skripte` (Basic Auth, Passwörter 32+ Zeichen in Proton Pass) | Getrennte Rechte, getrennt widerrufbar |
 | Protokolle | `CALDAV_ENABLED=true`, `CARDDAV_ENABLED=false`, `WEBDAV_ENABLED=false`, `PUBLIC_CALENDARS_ENABLED=true` | Nur, was gebraucht wird |

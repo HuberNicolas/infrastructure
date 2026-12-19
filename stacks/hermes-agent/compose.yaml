@@ -80,32 +80,31 @@ services:
       # egress-guard (bootstrap/setup.sh): lets the container named hermes-agent reach this one on port 9000 only
       - infrastructure.egress.allow-from=hermes-agent
       - infrastructure.egress.allow-port=9000
-      # Davis has no lockout for failed logins: rate limit per client IP on the whole host
+      # Davis has no lockout for failed logins: rate limit per client IP
       - traefik.http.middlewares.davis-ratelimit.ratelimit.average=10
       - traefik.http.middlewares.davis-ratelimit.ratelimit.burst=20
       - traefik.http.middlewares.davis-ratelimit.ratelimit.period=1s
-      # Second hurdle for the admin dashboard, which has no 2FA. DAVIS_DASHBOARD_HTPASSWD is set in Coolify
-      # (htpasswd line, user:hash)
-      - traefik.http.middlewares.davis-dashboard-auth.basicauth.users=${DAVIS_DASHBOARD_HTPASSWD}
-      # Coolify adds its own router for the domain set in its UI, with the same Host rule but without these
-      # middlewares. Traefik orders routers by priority (default: rule length), so equal rules would be a coin toss;
-      # explicit priorities make these routers always win
-      # Main router: everything on the host, rate limited
-      - traefik.http.routers.davis.priority=1000
-      - traefik.http.routers.davis.rule=Host(`cal.169.58.124.58.sslip.io`)
+      # Nobody from outside comes from 127.0.0.1, so this answers 403 to every request it is attached to
+      - traefik.http.middlewares.davis-block.ipallowlist.sourcerange=127.0.0.1/32
+      # Coolify adds its own router for the domain set in its UI, with a Host rule but without these middlewares.
+      # Traefik orders routers by priority (default: rule length), so explicit priorities make these routers win.
+      # Public router: only CalDAV (/dav, each user with own password) and its discovery (/.well-known)
+      - traefik.http.routers.davis.priority=2000
+      - traefik.http.routers.davis.rule=Host(`cal.169.58.124.58.sslip.io`) && (PathPrefix(`/dav`) || PathPrefix(`/.well-known`))
       - traefik.http.routers.davis.entrypoints=https
       - traefik.http.routers.davis.tls=true
       - traefik.http.routers.davis.tls.certresolver=letsencrypt
       - traefik.http.routers.davis.middlewares=davis-ratelimit
       - traefik.http.routers.davis.service=davis
-      # Dashboard router: higher priority than the main router, adds basic auth
-      - traefik.http.routers.davis-dashboard.priority=2000
-      - traefik.http.routers.davis-dashboard.rule=Host(`cal.169.58.124.58.sslip.io`) && PathPrefix(`/dashboard`)
-      - traefik.http.routers.davis-dashboard.entrypoints=https
-      - traefik.http.routers.davis-dashboard.tls=true
-      - traefik.http.routers.davis-dashboard.tls.certresolver=letsencrypt
-      - traefik.http.routers.davis-dashboard.middlewares=davis-ratelimit,davis-dashboard-auth
-      - traefik.http.routers.davis-dashboard.service=davis
+      # Everything else on the host (status page, /login, /dashboard, /api) is blocked from outside. The admin
+      # dashboard, which has no 2FA, is only reached through an SSH tunnel: docs/davis.md
+      - traefik.http.routers.davis-closed.priority=1000
+      - traefik.http.routers.davis-closed.rule=Host(`cal.169.58.124.58.sslip.io`)
+      - traefik.http.routers.davis-closed.entrypoints=https
+      - traefik.http.routers.davis-closed.tls=true
+      - traefik.http.routers.davis-closed.tls.certresolver=letsencrypt
+      - traefik.http.routers.davis-closed.middlewares=davis-block
+      - traefik.http.routers.davis-closed.service=davis
       - traefik.http.services.davis.loadbalancer.server.port=9000
     deploy:
       resources:
