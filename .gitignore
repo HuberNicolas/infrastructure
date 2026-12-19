@@ -9,3 +9,7 @@
 specs/security-audit/
 findings.md
 server.txt
+
+# Python bytecode (would be copied into images with bin/)
+__pycache__/
+*.pyc

@@ -58,7 +58,8 @@ services:
     expose:
       - "9000"
     depends_on:
-      - davis-db
+      davis-db:
+        condition: service_healthy
     environment:
       - SERVICE_URL_DAVIS_9000
       - APP_ENV=prod
@@ -86,14 +87,19 @@ services:
       # Second hurdle for the admin dashboard, which has no 2FA. DAVIS_DASHBOARD_HTPASSWD is set in Coolify
       # (htpasswd line, user:hash)
       - traefik.http.middlewares.davis-dashboard-auth.basicauth.users=${DAVIS_DASHBOARD_HTPASSWD}
+      # Coolify adds its own router for the domain set in its UI, with the same Host rule but without these
+      # middlewares. Traefik orders routers by priority (default: rule length), so equal rules would be a coin toss;
+      # explicit priorities make these routers always win
       # Main router: everything on the host, rate limited
+      - traefik.http.routers.davis.priority=1000
       - traefik.http.routers.davis.rule=Host(`cal.169.58.124.58.sslip.io`)
       - traefik.http.routers.davis.entrypoints=https
       - traefik.http.routers.davis.tls=true
       - traefik.http.routers.davis.tls.certresolver=letsencrypt
       - traefik.http.routers.davis.middlewares=davis-ratelimit
       - traefik.http.routers.davis.service=davis
-      # Dashboard router: longer rule wins, adds basic auth
+      # Dashboard router: higher priority than the main router, adds basic auth
+      - traefik.http.routers.davis-dashboard.priority=2000
       - traefik.http.routers.davis-dashboard.rule=Host(`cal.169.58.124.58.sslip.io`) && PathPrefix(`/dashboard`)
       - traefik.http.routers.davis-dashboard.entrypoints=https
       - traefik.http.routers.davis-dashboard.tls=true

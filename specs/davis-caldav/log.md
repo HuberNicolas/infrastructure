@@ -31,3 +31,8 @@
 - Prüfungen: `docker compose -f stacks/hermes-agent/compose.yaml config` → grün (nur Warnungen für in Coolify zu setzende Variablen); `grep -n latest` → nur `IMAGE_TAG:-latest` von Hermes.
 - Abweichungen von der Spezifikation: keine. Handwerklich: Die Traefik-Labels definieren zwei eigene Router (`davis`, `davis-dashboard`) mit fester Host-Regel `cal.169.58.124.58.sslip.io`, Entrypoint `https`, `certresolver=letsencrypt`, Service-Port 9000. Diese Namen (Entrypoint, Resolver) entsprechen der üblichen Coolify-Konfiguration und sind nicht gegen den Server geprüft.
 - Offene Punkte: In T-3 prüfen, ob Coolifys eigene Labels für `SERVICE_URL_DAVIS_9000` mit den eigenen Routern kollidieren (doppelter Router ohne Rate-Limit), und ob Entrypoint-/Resolver-Namen stimmen. `DAVIS_DASHBOARD_HTPASSWD` muss in Coolify gesetzt werden.
+
+## 2026-12-19 Review T-1 (Planer)
+- Router `davis` und `davis-dashboard` haben feste Prioritäten (1000, 2000), damit der von Coolify erzeugte Router mit gleicher Host-Regel (ohne Rate-Limit und ohne Dashboard-Auth) nie gewinnt. Bei T-3 prüfen: `curl -sI https://cal.169.58.124.58.sslip.io/dashboard` → 401.
+- Davis startet erst bei gesunder DB (`depends_on: condition: service_healthy`).
+- Kalendernamen in Davis klein schreiben wie im Skill (`reisen-<rnd>`, `termine-<rnd>` …).
