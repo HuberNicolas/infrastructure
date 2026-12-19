@@ -11,6 +11,9 @@
 
 FROM nousresearch/hermes-agent:v0.21.6
 
+# A failing command in a pipe (checksum check, version check) must fail the build, not only the last command
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ARG CLAUDE_CODE_VERSION=2.1.312
 ARG GH_VERSION=2.103.3
 ARG CALDAV_MCP_VERSION=0.2.2
@@ -35,7 +38,9 @@ RUN npm install -g --prefix /usr/local --allow-scripts=@anthropic-ai/claude-code
 RUN npm install -g --prefix /usr/local --ignore-scripts "@ni-c/caldav-mcp@${CALDAV_MCP_VERSION}" \
  && npm cache clean --force
 
-# GitHub CLI from its release, checked against the published checksums
+# GitHub CLI from its release, checked against the published checksums. cd instead of WORKDIR keeps the image's
+# working directory unchanged
+# hadolint ignore=DL3003
 RUN cd /tmp \
  && curl -fsSLO "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz" \
  && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_checksums.txt" \
