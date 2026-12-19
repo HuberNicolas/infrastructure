@@ -24,3 +24,10 @@
   `systemctl daemon-reload && systemctl restart egress-guard`; Modul: `/etc/modules-load.d/br_netfilter.conf`
   löschen, `modprobe -r br_netfilter`.
 - Hinweis: Der Server läuft jetzt mit dem Stand aus `bootstrap/setup.sh`, der noch nicht committet ist.
+
+## T-1: Davis und MariaDB im Compose, erledigt
+
+- Geändert: `stacks/hermes-agent/compose.yaml`, `specs/davis-caldav/tasks.md`
+- Prüfungen: `docker compose -f stacks/hermes-agent/compose.yaml config` → grün (nur Warnungen für in Coolify zu setzende Variablen); `grep -n latest` → nur `IMAGE_TAG:-latest` von Hermes.
+- Abweichungen von der Spezifikation: keine. Handwerklich: Die Traefik-Labels definieren zwei eigene Router (`davis`, `davis-dashboard`) mit fester Host-Regel `cal.169.58.124.58.sslip.io`, Entrypoint `https`, `certresolver=letsencrypt`, Service-Port 9000. Diese Namen (Entrypoint, Resolver) entsprechen der üblichen Coolify-Konfiguration und sind nicht gegen den Server geprüft.
+- Offene Punkte: In T-3 prüfen, ob Coolifys eigene Labels für `SERVICE_URL_DAVIS_9000` mit den eigenen Routern kollidieren (doppelter Router ohne Rate-Limit), und ob Entrypoint-/Resolver-Namen stimmen. `DAVIS_DASHBOARD_HTPASSWD` muss in Coolify gesetzt werden.

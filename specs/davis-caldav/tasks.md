@@ -3,7 +3,7 @@
 Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 
 ## T-1: Davis und MariaDB im Compose
-- [ ] Status
+- [x] Status
 - **Ziel:** `davis` und `davis-db` stehen im Stack `hermes-agent` gemäss design.md.
 - **Abhängig von:** keine
 - **Dateien:** `stacks/hermes-agent/compose.yaml` (ändern)

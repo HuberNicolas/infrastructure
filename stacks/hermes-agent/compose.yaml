@@ -11,6 +11,9 @@
 #   docker exec -it $(docker ps -qf name=^hermes-) hermes setup
 # then restart the resource in Coolify. Call `hermes`, not /opt/hermes/.venv/bin/hermes: the image's wrapper drops
 # from root to the hermes user, so files the CLI writes stay readable for the gateway.
+#
+# Davis (CalDAV server, with its MariaDB) lives in this stack as the shared source for automatic calendar events:
+# Hermes writes to it over the stack network, phone and Proton read it. Setup and operations: docs/davis.md.
 
 services:
   hermes:
@@ -26,6 +29,8 @@ services:
       - hermes-data:/opt/data
     labels:
       - infrastructure.egress=internet-only
+      # Name the egress-guard exception of davis refers to (allow-from)
+      - infrastructure.egress.name=hermes-agent
     # setuid programs (su, mount, …) cannot raise privileges; the agent's processes run as UID 10000 without
     # capabilities. The init (s6, as root) keeps only what it needs to set up the volume and drop to the hermes user
     security_opt:
@@ -47,5 +52,78 @@ services:
           memory: 4G
           pids: 512
 
+  davis:
+    image: ghcr.io/tchapi/davis-standalone:5.6.4
+    restart: unless-stopped
+    expose:
+      - "9000"
+    depends_on:
+      - davis-db
+    environment:
+      - SERVICE_URL_DAVIS_9000
+      - APP_ENV=prod
+      - APP_SECRET=${SERVICE_BASE64_64_DAVISSECRET}
+      - APP_TIMEZONE=Europe/Zurich
+      - DATABASE_DRIVER=mysql
+      - DATABASE_URL=mysql://davis:${SERVICE_PASSWORD_DAVISDB}@davis-db:3306/davis?serverVersion=mariadb-11.4.0&charset=utf8mb4
+      - ADMIN_LOGIN=admin
+      - ADMIN_PASSWORD=${SERVICE_PASSWORD_DAVISADMIN}
+      - AUTH_METHOD=Basic
+      - AUTH_REALM=SabreDAV
+      - CALDAV_ENABLED=true
+      - CARDDAV_ENABLED=false
+      - WEBDAV_ENABLED=false
+      - PUBLIC_CALENDARS_ENABLED=true
+      - SYMFONY_TRUSTED_PROXIES=REMOTE_ADDR
+    labels:
+      # egress-guard (bootstrap/setup.sh): lets the container named hermes-agent reach this one on port 9000 only
+      - infrastructure.egress.allow-from=hermes-agent
+      - infrastructure.egress.allow-port=9000
+      # Davis has no lockout for failed logins: rate limit per client IP on the whole host
+      - traefik.http.middlewares.davis-ratelimit.ratelimit.average=10
+      - traefik.http.middlewares.davis-ratelimit.ratelimit.burst=20
+      - traefik.http.middlewares.davis-ratelimit.ratelimit.period=1s
+      # Second hurdle for the admin dashboard, which has no 2FA. DAVIS_DASHBOARD_HTPASSWD is set in Coolify
+      # (htpasswd line, user:hash)
+      - traefik.http.middlewares.davis-dashboard-auth.basicauth.users=${DAVIS_DASHBOARD_HTPASSWD}
+      # Main router: everything on the host, rate limited
+      - traefik.http.routers.davis.rule=Host(`cal.169.58.124.58.sslip.io`)
+      - traefik.http.routers.davis.entrypoints=https
+      - traefik.http.routers.davis.tls=true
+      - traefik.http.routers.davis.tls.certresolver=letsencrypt
+      - traefik.http.routers.davis.middlewares=davis-ratelimit
+      - traefik.http.routers.davis.service=davis
+      # Dashboard router: longer rule wins, adds basic auth
+      - traefik.http.routers.davis-dashboard.rule=Host(`cal.169.58.124.58.sslip.io`) && PathPrefix(`/dashboard`)
+      - traefik.http.routers.davis-dashboard.entrypoints=https
+      - traefik.http.routers.davis-dashboard.tls=true
+      - traefik.http.routers.davis-dashboard.tls.certresolver=letsencrypt
+      - traefik.http.routers.davis-dashboard.middlewares=davis-ratelimit,davis-dashboard-auth
+      - traefik.http.routers.davis-dashboard.service=davis
+      - traefik.http.services.davis.loadbalancer.server.port=9000
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  davis-db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      - MARIADB_DATABASE=davis
+      - MARIADB_USER=davis
+      - MARIADB_PASSWORD=${SERVICE_PASSWORD_DAVISDB}
+      - MARIADB_ROOT_PASSWORD=${SERVICE_PASSWORD_DAVISDBROOT}
+    volumes:
+      - davis-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
 volumes:
   hermes-data:
+  davis-db:
