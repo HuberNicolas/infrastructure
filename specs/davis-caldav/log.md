@@ -36,3 +36,19 @@
 - Router `davis` und `davis-dashboard` haben feste Prioritäten (1000, 2000), damit der von Coolify erzeugte Router mit gleicher Host-Regel (ohne Rate-Limit und ohne Dashboard-Auth) nie gewinnt. Bei T-3 prüfen: `curl -sI https://cal.169.58.124.58.sslip.io/dashboard` → 401.
 - Davis startet erst bei gesunder DB (`depends_on: condition: service_healthy`).
 - Kalendernamen in Davis klein schreiben wie im Skill (`reisen-<rnd>`, `termine-<rnd>` …).
+
+## 2026-12-19 T-3 Deployment
+- Coolify: Projekt `portfolio`, Umgebung `tools`, Ressource `infrastructuremain-0k1fizpp78ovd64axxojkwju`
+  (nicht `private`/`production` wie in docs/hermes-agent.md). Domain `https://cal.169.58.124.58.sslip.io`.
+- Migration ausgeführt (25 Migrationen); vorher war der Container wegen HTTP 500 „unhealthy“ und Traefik routete nicht.
+- Basic Auth vor `/dashboard` verworfen: Coolify setzt `${DAVIS_DASHBOARD_HTPASSWD}` in Labels wörtlich ein
+  (Traefik: `error parsing BasicUser`), und `/login` lag ausserhalb von `/dashboard`. Ersetzt durch: öffentlich nur
+  `/dav` und `/.well-known`, Rest 403, Dashboard per SSH-Tunnel (getestet). Variable in Coolify löschen.
+- Coolify hängt eigene Middlewares an seinen Router für die Domain; der ist durch die Prioritäten 1000/2000 ohne Wirkung.
+- Prüfungen nach Redeploy (Image `5dd09a2` für Hermes):
+  - AC-2: `/.well-known/caldav` → 301 `/dav/` ✓; `/dav/` → 401 ✓
+  - AC-3: Hermes → `davis:9000/dav/` 401 ✓, → `davis-db:3306` gesperrt ✓, → Internet 200 ✓, genau 1 ACCEPT-Regel ✓
+  - AC-4 (neu): `/`, `/login`, `/dashboard`, `/api` → 403 ✓; über Tunnel `/login` 200 ✓
+  - AC-5: 40 Fehl-Logins parallel → 21× 401, 19× 429 ✓
+- Nebenbefund: Images-Workflow scheiterte, weil `SOURCE_REPOS_TOKEN` ungültig war; neues Token gesetzt, öffentliche
+  Images bauen wieder, private noch 403 (Token-Zugriff auf die drei privaten Repos prüfen).

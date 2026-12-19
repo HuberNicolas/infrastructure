@@ -40,7 +40,7 @@ Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 - **Annahme:** Q-1
 
 ## T-3: Erstes Deployment und Migration (von Hand, mit Nicolas)
-- [ ] Status
+- [x] Status — 2026-12-19
 - **Ziel:** Davis läuft, Schema ist angelegt, Domain antwortet.
 - **Abhängig von:** T-1, T-2
 - **Dateien:** keine (Betrieb); Ergebnis in `log.md`
