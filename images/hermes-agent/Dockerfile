@@ -9,7 +9,7 @@
 #
 # Calendar tools: the CalDAV MCP server (caldav-mcp) and the oev public transport lookup, see docs/hermes-calendar.md.
 
-FROM nousresearch/hermes-agent:v0.21.6
+FROM nousresearch/hermes-agent:v1.0.4
 
 # A failing command in a pipe (checksum check, version check) must fail the build, not only the last command
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
