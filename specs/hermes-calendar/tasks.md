@@ -36,7 +36,7 @@ Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 - **Annahme:** keine
 
 ## T-3: Skill und SOUL-Vorlage
-- [ ] Status
+- [x] Status
 - **Ziel:** Hermes kennt den Ablauf mit Bestätigung.
 - **Abhängig von:** keine
 - **Dateien:** `images/hermes-agent/skills/kalender/SKILL.md` (neu), `images/hermes-agent/skills/kalender/SOUL.kalender.md` (neu)
