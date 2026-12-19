@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Search Swiss public transport connections via transport.opendata.ch."""
+import argparse
+import json
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime
+
+API = "https://transport.opendata.ch/v1/connections"
+TIMEOUT = 10
+
+
+def build_url(args: argparse.Namespace) -> str:
+    params: list[tuple[str, str]] = [("from", args.von), ("to", args.nach), ("limit", str(args.n))]
+    when = args.an or args.ab
+    if when:
+        params.append(("date", when.strftime("%Y-%m-%d")))
+        params.append(("time", when.strftime("%H:%M")))
+    if args.an:
+        params.append(("isArrivalTime", "1"))
+    if args.via:
+        params.append(("via[]", args.via))
+    return API + "?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
+
+
+def _iso(ts: str | None) -> str | None:
+    # API returns "+0100"; ISO 8601 wants "+01:00".
+    if not ts:
+        return None
+    return re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", ts)
+
+
+def _minutes(duration: str) -> int:
+    # Format "00d01:18:00" (days, hours:minutes:seconds).
+    m = re.match(r"(\d+)d(\d+):(\d+):(\d+)", duration or "")
+    if not m:
+        return 0
+    d, h, mi, _ = (int(x) for x in m.groups())
+    return d * 1440 + h * 60 + mi
+
+
+def parse(payload: dict) -> list[dict]:
+    result = []
+    for c in payload.get("connections", []):
+        start, end = c["from"], c["to"]
+        sections = []
+        for s in c.get("sections", []):
+            j = s.get("journey")
+            if not j:  # walking section
+                continue
+            sections.append({
+                "linie": f"{j.get('category') or ''} {j.get('number') or ''}".strip(),
+                "von": s["departure"]["station"]["name"],
+                "nach": s["arrival"]["station"]["name"],
+                "ab": _iso(s["departure"].get("departure")),
+                "an": _iso(s["arrival"].get("arrival")),
+                "gleis_ab": s["departure"].get("platform"),
+            })
+        ab = _iso(start.get("departure"))
+        an = _iso(end.get("arrival"))
+        von, nach = start["station"]["name"], end["station"]["name"]
+        link = "https://www.sbb.ch/de?" + urllib.parse.urlencode(
+            {"von": von, "nach": nach, "datum": (ab or "")[:10], "zeit": (ab or "")[11:16]},
+            quote_via=urllib.parse.quote,
+        )
+        result.append({
+            "ab": ab,
+            "an": an,
+            "von": von,
+            "nach": nach,
+            "gleis_ab": start.get("platform"),
+            "gleis_an": end.get("platform"),
+            "dauer_min": _minutes(c.get("duration", "")),
+            "umstiege": c.get("transfers", 0),
+            "abschnitte": sections,
+            "link": link,
+        })
+    return result
+
+
+def _hm(iso: str | None) -> str:
+    return iso[11:16] if iso else "?"
+
+
+def _gl(platform: str | None) -> str:
+    return f" (Gl. {platform})" if platform else ""
+
+
+def fmt(conns: list[dict]) -> str:
+    lines = []
+    for c in conns:
+        h, m = divmod(c["dauer_min"], 60)
+        lines_used = ", ".join(s["linie"] for s in c["abschnitte"])
+        lines.append(
+            f"{_hm(c['ab'])} {c['von']}{_gl(c['gleis_ab'])} → {_hm(c['an'])} {c['nach']}{_gl(c['gleis_an'])}"
+            f" · {h}:{m:02d} · {c['umstiege']} Umstiege · {lines_used}"
+        )
+        if c["umstiege"]:
+            for s in c["abschnitte"]:
+                lines.append(
+                    f"    {s['linie']}: {_hm(s['ab'])} {s['von']}{_gl(s['gleis_ab'])} → {_hm(s['an'])} {s['nach']}"
+                )
+    return "\n".join(lines)
+
+
+def _iso_arg(value: str) -> datetime:
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid ISO date-time: {value}")
+
+
+def main(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="oev", description="Search Swiss public transport connections.")
+    p.add_argument("von", metavar="FROM")
+    p.add_argument("nach", metavar="TO")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--ab", type=_iso_arg, metavar="ISO", help="depart at this time")
+    g.add_argument("--an", type=_iso_arg, metavar="ISO", help="arrive by this time")
+    p.add_argument("--via", metavar="ORT")
+    p.add_argument("-n", type=int, default=3, help="number of connections (default 3)")
+    p.add_argument("--json", action="store_true", help="output JSON")
+    args = p.parse_args(argv)
+
+    try:
+        with urllib.request.urlopen(build_url(args), timeout=TIMEOUT) as resp:
+            if resp.status != 200:
+                raise RuntimeError(f"HTTP {resp.status}")
+            payload = json.load(resp)
+        conns = parse(payload)[: args.n]
+        if not conns:
+            raise RuntimeError("no connections found")
+    except (OSError, ValueError, KeyError, RuntimeError) as e:  # URLError, timeout, bad JSON
+        print(f"oev: {e}", file=sys.stderr)
+        return 1
+
+    print(json.dumps(conns, ensure_ascii=False, indent=2) if args.json else fmt(conns))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

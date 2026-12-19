@@ -3,7 +3,7 @@
 Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 
 ## T-1: ÖV-Skript `oev` mit Tests
-- [ ] Status
+- [x] Status
 - **Ziel:** `oev` sucht Verbindungen und ist ohne Netz getestet.
 - **Abhängig von:** keine
 - **Dateien:** `images/hermes-agent/bin/oev` (neu), `images/hermes-agent/tests/oev_test.py` (neu),
