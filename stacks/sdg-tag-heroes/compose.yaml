@@ -81,7 +81,7 @@ services:
           memory: 4G
 
   mariadb:
-    image: mariadb:11.4
+    image: mariadb:13.1
     restart: unless-stopped
     command: --innodb-buffer-pool-size=512M
     environment:
