@@ -102,7 +102,26 @@ EOF
 # Containers labelled infrastructure.egress=internet-only (Hermes Agent) may reach the internet, but not this server
 # (SSH, the Coolify ports) and no private network (other containers, published ports, which Docker translates to
 # container addresses). Their addresses change on every deployment, so a watcher rebuilds the rules whenever such a
-# container starts or stops, and a timer repeats it in case a firewall reload removed the jumps
+# container starts or stops, and a timer repeats it in case a firewall reload removed the jumps.
+#
+# Containers on the same Docker network talk through a Linux bridge, which bypasses iptables unless the br_netfilter
+# module is loaded. Without it the guard did not stop Hermes from reaching containers in its own stack (tested in
+# December 2026), so the module is loaded at boot. Docker accepts traffic inside a bridge anyway (DOCKER-FORWARD
+# "-i br-… -j ACCEPT"), so for every other container nothing changes.
+#
+# One exception, for sidecars the agent needs (Davis, its calendar server): a container labelled
+# infrastructure.egress.allow-from=<name> and infrastructure.egress.allow-port=<port> accepts new TCP connections on
+# that one port from the internet-only container labelled infrastructure.egress.name=<name>, and only if both share a
+# Docker network. Everything else, including the sidecar's database in the same stack, stays blocked
+log "Loading br_netfilter, so the firewall also sees traffic inside a Docker network"
+echo br_netfilter > /etc/modules-load.d/br_netfilter.conf
+modprobe br_netfilter
+cat > /etc/sysctl.d/90-bridge-nf.conf <<'EOF'
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+EOF
+sysctl -q -p /etc/sysctl.d/90-bridge-nf.conf
+
 log "Limiting labelled containers to the internet"
 cat > /usr/local/sbin/egress-guard <<'EOF'
 #!/usr/bin/env bash
@@ -114,7 +133,28 @@ done
 iptables -N DOCKER-USER 2>/dev/null || true
 iptables -C DOCKER-USER -j EGRESS-GUARD-FWD 2>/dev/null || iptables -I DOCKER-USER -j EGRESS-GUARD-FWD
 iptables -C INPUT -j EGRESS-GUARD-IN 2>/dev/null || iptables -I INPUT -j EGRESS-GUARD-IN
-for id in $(docker ps -q --filter label=infrastructure.egress=internet-only); do
+# "network=ip" pairs of a container, one per line
+networks() { docker inspect -f '{{range $n, $v := .NetworkSettings.Networks}}{{$n}}={{$v.IPAddress}}{{"\n"}}{{end}}' "$1"; }
+sources=$(docker ps -q --filter label=infrastructure.egress=internet-only)
+# Exceptions first: ACCEPT rules must come before the DROP rules below
+for target in $(docker ps -q --filter label=infrastructure.egress.allow-from); do
+  from=$(docker inspect -f '{{index .Config.Labels "infrastructure.egress.allow-from"}}' "$target")
+  port=$(docker inspect -f '{{index .Config.Labels "infrastructure.egress.allow-port"}}' "$target")
+  if ! [[ "$port" =~ ^[0-9]+$ ]] || (( port < 1 || port > 65535 )); then
+    logger -t egress-guard "container $target: allow-port '$port' is not a port, no exception"
+    continue
+  fi
+  for src in $sources; do
+    [[ "$(docker inspect -f '{{index .Config.Labels "infrastructure.egress.name"}}' "$src")" == "$from" ]] || continue
+    while IFS== read -r snet sip; do
+      while IFS== read -r tnet tip; do
+        [[ -n "$sip" && -n "$tip" && "$snet" == "$tnet" ]] || continue
+        iptables -A EGRESS-GUARD-FWD -s "$sip" -d "$tip" -p tcp --dport "$port" -m conntrack --ctstate NEW -j ACCEPT
+      done <<< "$(networks "$target")"
+    done <<< "$(networks "$src")"
+  done
+done
+for id in $sources; do
   for ip in $(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$id"); do
     for net in "${private[@]}"; do
       iptables -A EGRESS-GUARD-FWD -s "$ip" -d "$net" -m conntrack --ctstate NEW -j DROP
@@ -132,7 +172,9 @@ PartOf=docker.service
 
 [Service]
 ExecStartPre=/usr/local/sbin/egress-guard
-ExecStart=/bin/sh -c 'docker events --filter type=container --filter label=infrastructure.egress=internet-only --filter event=start --filter event=die --format x | while read -r _; do /usr/local/sbin/egress-guard; done'
+# Several label filters would all have to match, so the watcher reacts to every container start and stop: an exception
+# depends on two containers, and a rebuild takes well under a second
+ExecStart=/bin/sh -c 'docker events --filter type=container --filter event=start --filter event=die --format x | while read -r _; do /usr/local/sbin/egress-guard; done'
 Restart=always
 
 [Install]

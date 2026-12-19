@@ -74,6 +74,7 @@ where offered. For open models the host decides where prompts go, not the model'
 | **Non-root, no privilege gain** | The agent runs as UID 10000 with no capabilities; `no-new-privileges` makes `su` and other setuid programs useless; the init keeps only 6 capabilities (`cap_drop: ALL` + what s6 needs) | compose file |
 | **Nothing from the host** | No Docker socket, no host folders, no host network; only its own volume | compose file |
 | **Network: internet only** | The label `infrastructure.egress=internet-only` makes the host firewall drop every new connection from the container to the server itself (SSH, the Coolify ports, the apps through the public IP) and to all private networks (other containers, databases). Internet, Telegram and OpenRouter stay reachable | [`bootstrap/setup.sh`](../bootstrap/setup.sh) (`egress-guard`) |
+| **Exceptions for sidecars** | A container labelled `infrastructure.egress.allow-from=hermes-agent` and `infrastructure.egress.allow-port=<port>` accepts new TCP connections from Hermes on that one port, if both share a Docker network. `br_netfilter` is loaded so the rules also apply inside a network; without it containers in Hermes' own stack were reachable (found December 2026) | [`bootstrap/setup.sh`](../bootstrap/setup.sh) (`egress-guard`) |
 | **Separate network** | Coolify gives each resource its own Docker network; the other apps' containers are not on it | Coolify |
 | **Resource limits** | At most 2 of 6 cores, 2 GB of memory, 512 processes: a runaway task cannot slow down the thesis app | compose file |
 
