@@ -19,7 +19,7 @@ Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 - **Annahme:** Q-1
 
 ## T-2: Dockerfile: CalDAV-MCP und `oev`
-- [ ] Status
+- [x] Status
 - **Ziel:** Das Image enthält `caldav-mcp` 0.2.2 und `oev`; der `oev`-Test läuft im Build.
 - **Abhängig von:** T-1
 - **Dateien:** `images/hermes-agent/Dockerfile` (ändern)

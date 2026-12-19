@@ -6,11 +6,14 @@
 # owned by root: the agent (UID 10000) can read but not change or disable them. The policy lets Claude Code run shell
 # commands and edit files without asking (it runs unattended, inside this isolated container); deny rules and the
 # guard hook still apply first. See docs/hermes-agent.md.
+#
+# Calendar tools: the CalDAV MCP server (caldav-mcp) and the oev public transport lookup, see docs/hermes-calendar.md.
 
 FROM nousresearch/hermes-agent:v0.21.6
 
 ARG CLAUDE_CODE_VERSION=2.1.312
 ARG GH_VERSION=2.103.3
+ARG CALDAV_MCP_VERSION=0.2.2
 # herdr publishes no checksum file: the hash is GitHub's digest of the release asset (gh release view --json assets)
 ARG HERDR_VERSION=0.9.5
 ARG HERDR_SHA256=14d9e8bc8b4a9e0118d77c32266f76d461f09b40342eb23752960bd89f59929d
@@ -25,6 +28,11 @@ RUN apt-get update \
 # scripts by default; Claude Code's postinstall puts its native binary in place
 RUN npm install -g --prefix /usr/local --allow-scripts=@anthropic-ai/claude-code \
     "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+ && npm cache clean --force
+
+# CalDAV MCP server for the calendar tools. Pinned and installed in the image, never fetched at runtime (no bare npx);
+# dependabot does not track npm globals, so a new version is a manual bump. No install scripts needed
+RUN npm install -g --prefix /usr/local --ignore-scripts "@ni-c/caldav-mcp@${CALDAV_MCP_VERSION}" \
  && npm cache clean --force
 
 # GitHub CLI from its release, checked against the published checksums
@@ -51,6 +59,7 @@ COPY --chmod=755 bin/ /usr/local/bin/
 COPY --chmod=644 claude/managed-settings.json /etc/claude-code/managed-settings.json
 COPY --chmod=755 claude/hooks/git_guard.py /etc/claude-code/hooks/git_guard.py
 COPY --chmod=644 claude/hooks/git_guard_test.py /tmp/git_guard_test.py
+COPY tests/ /tmp/oev-tests/
 
 # COPY --chmod also applies to the directories it creates; the hermes user must be able to enter them.
 # A broken guard must never ship
@@ -58,4 +67,9 @@ RUN chmod 755 /etc/claude-code /etc/claude-code/hooks \
  && cp /tmp/git_guard_test.py /etc/claude-code/hooks/ \
  && /usr/bin/python3 /etc/claude-code/hooks/git_guard_test.py \
  && rm /etc/claude-code/hooks/git_guard_test.py /tmp/git_guard_test.py \
- && claude --version && gh --version && tmux -V && herdr --version
+ && /usr/bin/python3 /tmp/oev-tests/oev_test.py \
+ && rm -rf /tmp/oev-tests \
+ && claude --version && gh --version && tmux -V && herdr --version \
+ && test -x /usr/local/bin/caldav-mcp \
+ && npm ls -g --prefix /usr/local @ni-c/caldav-mcp | grep "${CALDAV_MCP_VERSION}" \
+ && oev --help >/dev/null
