@@ -13,8 +13,16 @@ updates:
     directories: ["/images/*"]
     schedule:
       interval: monthly
+    ignore:
+      # sdg-tag-heroes-api pins PyTorch 2.1.1 and its lockfile to Python 3.10: patch releases only
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker-compose
     directories: ["/stacks/*"]
     schedule:
       interval: monthly
+    ignore:
+      # Stay on the 11.4 LTS: a newer server upgrades the data files, and there is no way back without a restore
+      - dependency-name: mariadb
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
