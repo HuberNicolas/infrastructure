@@ -1,5 +1,9 @@
 # Design: Hermes trägt Termine ein
 
+> **Überholt (2026-12-31):** Davis ist entfernt. Der Kalender kommt zu einem Anbieter (siehe
+> [`kalender-automation.md`](../kalender-automation.md)). Vor T-4 sind Adresse, Benutzer und Passwort-Variable hier
+> anzupassen.
+
 ## Ausgangslage
 - `images/hermes-agent/Dockerfile`: Basis `nousresearch/hermes-agent:v0.21.6`; Claude Code per
   `npm install -g --prefix /usr/local …@<version>` (ARG gepinnt); Helfer aus `bin/` nach `/usr/local/bin/`;

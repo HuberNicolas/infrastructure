@@ -113,7 +113,7 @@ EOF
 # December 2026), so the module is loaded at boot. Docker accepts traffic inside a bridge anyway (DOCKER-FORWARD
 # "-i br-… -j ACCEPT"), so for every other container nothing changes.
 #
-# One exception, for sidecars the agent needs (Davis, its calendar server): a container labelled
+# One exception, for sidecars the agent needs (none at the moment): a container labelled
 # infrastructure.egress.allow-from=<name> and infrastructure.egress.allow-port=<port> accepts new TCP connections on
 # that one port from the internet-only container labelled infrastructure.egress.name=<name>, and only if both share a
 # Docker network. Everything else, including the sidecar's database in the same stack, stays blocked

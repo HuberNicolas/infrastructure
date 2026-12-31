@@ -1,5 +1,9 @@
 # Hermes trägt Termine ein (Kalender und ÖV)
 
+> **Überholt (2026-12-31):** Davis ist entfernt. Der Kalender kommt zu einem Anbieter (siehe
+> [`kalender-automation.md`](../kalender-automation.md)). Vor T-4 sind Adresse, Benutzer und Passwort-Variable hier
+> anzupassen.
+
 ## Ziel
 Nicolas schreibt Hermes in Telegram einen Termin (Text, Screenshot, weitergeleitete Mail, Zugverbindung). Hermes
 schlägt einen Eintrag vor, bei Bedarf mit Reiseblock, und schreibt erst nach einem Ja in Davis.

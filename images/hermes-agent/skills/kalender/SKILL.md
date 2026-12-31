@@ -1,6 +1,6 @@
 ---
 name: kalender
-description: Trägt Termine in den Davis-Kalender ein und plant bei Bedarf den Reiseblock mit dem ÖV; gilt, wenn Nicolas einen Termin nennt, einen Screenshot oder eine weitergeleitete Mail mit Termin schickt oder nach freien Zeiten fragt.
+description: Trägt Termine in den Kalender ein und plant bei Bedarf den Reiseblock mit dem ÖV; gilt, wenn Nicolas einen Termin nennt, einen Screenshot oder eine weitergeleitete Mail mit Termin schickt oder nach freien Zeiten fragt.
 ---
 
 # Kalender
