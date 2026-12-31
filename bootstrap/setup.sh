@@ -13,6 +13,7 @@ ADMIN_CIDR="${ADMIN_CIDR:-any}"
 SWAP_SIZE="${SWAP_SIZE:-4G}"
 # Ports Coolify publishes on all interfaces: dashboard, realtime, terminal. They stay reachable over an SSH tunnel
 COOLIFY_PORTS=(8000 6001 6002)
+VPN_PORT=51820
 
 log() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
@@ -29,7 +30,7 @@ log "Updating packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get upgrade -yq
-apt-get install -yq unattended-upgrades fail2ban ufw curl
+apt-get install -yq unattended-upgrades fail2ban ufw curl wireguard-tools qrencode
 
 log "Hardening SSH (key only; root keeps key login because Coolify manages the server as root)"
 cat > /etc/ssh/sshd_config.d/10-hardening.conf <<'EOF'
@@ -78,10 +79,13 @@ cat > /usr/local/sbin/coolify-port-guard <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 iface=\$(ip route show default | awk '{print \$5; exit}')
-iptables -N DOCKER-USER 2>/dev/null || true
-for port in ${COOLIFY_PORTS[*]}; do
-  rule=(DOCKER-USER -i "\$iface" -p tcp -m conntrack --ctstate NEW --ctorigdstport "\$port" -j DROP)
-  iptables -C "\${rule[@]}" 2>/dev/null || iptables -I "\${rule[@]}"
+# Docker publishes the ports over IPv6 too, with rules of its own
+for ipt in iptables ip6tables; do
+  "\$ipt" -N DOCKER-USER 2>/dev/null || true
+  for port in ${COOLIFY_PORTS[*]}; do
+    rule=(DOCKER-USER -i "\$iface" -p tcp -m conntrack --ctstate NEW --ctorigdstport "\$port" -j DROP)
+    "\$ipt" -C "\${rule[@]}" 2>/dev/null || "\$ipt" -I "\${rule[@]}"
+  done
 done
 EOF
 chmod 755 /usr/local/sbin/coolify-port-guard
@@ -201,6 +205,105 @@ WantedBy=timers.target
 EOF
 systemctl daemon-reload
 
+# WireGuard runs on the host and not in a container, so it keeps working when Docker or Coolify is down. Devices are
+# managed with vpn-client on the server; each one is a file in /etc/wireguard/peers
+log "WireGuard VPN (UDP $VPN_PORT)"
+install -d -m 700 /etc/wireguard /etc/wireguard/peers
+if [[ ! -s /etc/wireguard/server.key ]]; then
+  (umask 077; wg genkey > /etc/wireguard/server.key)
+fi
+cat > /usr/local/sbin/vpn-client <<'EOF'
+#!/usr/bin/env bash
+# Manages the devices of the WireGuard VPN: vpn-client add <name> | remove <name> | list | sync
+set -euo pipefail
+umask 077
+peers=/etc/wireguard/peers
+
+usage() { echo "Usage: vpn-client add <name> | remove <name> | list | sync" >&2; exit 1; }
+check_name() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "Name: only a-z, 0-9 and -" >&2; exit 1; }; }
+
+# Makes the running interface match the peer files, without dropping the other connections
+sync_peers() {
+  local conf
+  conf=$(mktemp)
+  { wg-quick strip wg0; find "$peers" -name '*.conf' -exec cat {} +; } > "$conf"
+  wg syncconf wg0 "$conf"
+  rm -f "$conf"
+}
+
+# <title> <client key> <host number> <allowed IPs> [<DNS server>]
+show_profile() {
+  local conf
+  conf="[Interface]
+PrivateKey = $2
+Address = 10.100.0.$3/32, fd10:100::$3/128
+${5:+DNS = $5
+}
+[Peer]
+PublicKey = $(wg pubkey < /etc/wireguard/server.key)
+Endpoint = $(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p'):$(wg show wg0 listen-port)
+AllowedIPs = $4
+PersistentKeepalive = 25"
+  printf '\n===== %s =====\n%s\n\n' "$1" "$conf"
+  qrencode -t ansiutf8 <<< "$conf"
+}
+
+case "${1:-}" in
+  add)
+    [[ $# -eq 2 ]] || usage
+    check_name "$2"
+    file="$peers/$2.conf"
+    [[ ! -e "$file" ]] || { echo "$2 exists already; remove it first." >&2; exit 1; }
+    host=2
+    while grep -qsF "AllowedIPs = 10.100.0.$host/32" "$peers"/*.conf; do host=$((host + 1)); done
+    (( host <= 254 )) || { echo "No address left." >&2; exit 1; }
+    key=$(wg genkey)
+    cat > "$file" <<PEER
+[Peer]
+PublicKey = $(wg pubkey <<< "$key")
+AllowedIPs = 10.100.0.$host/32, fd10:100::$host/128
+PEER
+    sync_peers
+    echo "The private key is shown only now and not stored on the server."
+    show_profile "$2, admin: only this server" "$key" "$host" "10.100.0.1/32"
+    # ::/0 goes into the tunnel as well and ends at the server, so IPv6 cannot bypass the VPN
+    show_profile "$2, all traffic" "$key" "$host" "0.0.0.0/0, ::/0" "9.9.9.9"
+    ;;
+  remove)
+    [[ $# -eq 2 ]] || usage
+    check_name "$2"
+    [[ -e "$peers/$2.conf" ]] || { echo "Unknown device: $2" >&2; exit 1; }
+    rm "$peers/$2.conf"
+    sync_peers
+    ;;
+  list)
+    find "$peers" -name '*.conf' -printf '%f\n' | sed 's/\.conf$//' | sort
+    wg show wg0
+    ;;
+  sync) sync_peers ;;
+  *) usage ;;
+esac
+EOF
+chmod 755 /usr/local/sbin/vpn-client
+iface=$(ip route show default | awk '{print $5; exit}')
+(umask 077; cat > /etc/wireguard/wg0.conf <<EOF
+[Interface]
+PrivateKey = $(cat /etc/wireguard/server.key)
+Address = 10.100.0.1/24, fd10:100::1/64
+ListenPort = $VPN_PORT
+PostUp = /usr/local/sbin/vpn-client sync
+PostUp = iptables -t nat -A POSTROUTING -s 10.100.0.0/24 -o $iface -j MASQUERADE
+PostDown = iptables -t nat -D POSTROUTING -s 10.100.0.0/24 -o $iface -j MASQUERADE
+EOF
+)
+echo 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/90-vpn.conf
+sysctl -q -p /etc/sysctl.d/90-vpn.conf
+ufw allow "$VPN_PORT/udp"
+ufw allow in on wg0 to any port 22 proto tcp
+ufw route allow in on wg0 out on "$iface" from 10.100.0.0/24
+systemctl enable wg-quick@wg0
+systemctl restart wg-quick@wg0
+
 log "Installing Coolify"
 if [[ -f /data/coolify/source/.env ]]; then
   echo "Coolify is already installed; update it from its dashboard."
@@ -221,4 +324,8 @@ Open the Coolify dashboard through an SSH tunnel (the port is closed to the outs
   ssh -N -L 8000:localhost:8000 -L 6001:localhost:6001 -L 6002:localhost:6002 root@<server-ip>
 
 then visit http://localhost:8000 and create the admin account.
+
+Add a device to the VPN (prints its configuration and QR codes):
+
+  ssh -t root@<server-ip> vpn-client add <name>
 EOF

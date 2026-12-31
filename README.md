@@ -74,7 +74,7 @@ idempotent script, [`bootstrap/setup.sh`](bootstrap/setup.sh): updates, key-only
 security updates, fail2ban and Coolify. Moving to another provider means ordering an Ubuntu server there and running
 the same script; the stacks and images do not change.
 
-**Private by default.** Only ports 22, 80 and 443 are open (SSH optionally limited to your IP). Docker publishes
+**Private by default.** Only ports 22, 80, 443 and 51820 (WireGuard) are open (SSH optionally limited to your IP). Docker publishes
 container ports past `ufw`, so the script also blocks the Coolify ports (8000, 6001, 6002) in Docker's `DOCKER-USER`
 chain; the dashboard is reached through an SSH tunnel until it has its own domain. The databases have no published
 ports and are reachable only inside their stack network. Containers labelled `infrastructure.egress=internet-only`
@@ -123,12 +123,12 @@ The limits are ceilings, not reservations; the real use is lower, and 4 GB of sw
 
 | Path | Content |
 |---|---|
-| [`bootstrap/setup.sh`](bootstrap/setup.sh) | Turns a fresh Ubuntu 24.04 server into a Coolify host, with firewall and egress guard |
+| [`bootstrap/setup.sh`](bootstrap/setup.sh) | Turns a fresh Ubuntu 24.04 server into a Coolify host, with firewall, egress guard and VPN |
 | [`stacks/`](stacks) | One Docker Compose file per app, deployed by Coolify |
 | [`images/`](images) | [`catalog.json`](images/catalog.json) of all images, and the Dockerfiles the app repositories lack |
 | [`.github/workflows/images.yml`](.github/workflows/images.yml) | Build, push and deploy |
 | [`.github/workflows/validate.yml`](.github/workflows/validate.yml) | shellcheck, `docker compose config`, hadolint |
-| [`docs/`](docs) | [Deploying an app](docs/deploying-an-app.md) · [Hermes Agent](docs/hermes-agent.md) · [Hermes ideas](docs/hermes-ideas.md) · [Loading the SDG Tag Heroes data](docs/sdg-tag-heroes-data.md) |
+| [`docs/`](docs) | [Deploying an app](docs/deploying-an-app.md) · [Hermes Agent](docs/hermes-agent.md) · [Hermes ideas](docs/hermes-ideas.md) · [VPN](docs/vpn.md) · [Loading the SDG Tag Heroes data](docs/sdg-tag-heroes-data.md) |
 
 ## Setup
 
@@ -154,7 +154,7 @@ ssh root@<server-ip> 'bash -s' < bootstrap/setup.sh
 ```
 
 To allow SSH only from your network, prefix it with `ADMIN_CIDR=<your-ip>/32` inside the quotes. If the provider
-offers a firewall in its panel, allow the same ports there (22, 80, 443 TCP and 443 UDP) as a second layer.
+offers a firewall in its panel, allow the same ports there (22, 80, 443 TCP and 443, 51820 UDP) as a second layer.
 
 ### 2. DNS
 
