@@ -84,6 +84,7 @@ OpenERZ, Krankenkassen-Check, QR-Rechnungen, Monica, Lern-Coach). Grund: Etappen
 | 2026-12-19 | Ordnernamen im Beispiel von ikmail-sort (ordner-schema Q-1) | Englisch; private `rules.json` deutsch |
 | 2026-12-19 | egress-guard-Ausnahme (davis-caldav Q-1) | `br_netfilter` + Label-Freigabe; auf dem Server eingespielt und getestet |
 | 2026-12-19 | LLM für Proton-Mails (mail-termine Q-1) | Cloud erlaubt; backend-agnostisch, empfohlen OpenRouter mit ZDR; läuft auf Mac und Ubuntu |
+| 2026-12-31 | Davis oder Kalender beim Anbieter | Davis ausser Betrieb, Spec bleibt als Rückfallebene. CalDAV beim Anbieter, sehr wahrscheinlich Infomaniak; löst die Davis-Schritte oben ab |
 
 ## Offene Fragen über alle Repos
 

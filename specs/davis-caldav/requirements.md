@@ -1,5 +1,9 @@
 # Davis CalDAV-Server im Hermes-Stack
 
+> **Ausser Betrieb seit 2026-12-31 (Entscheid Nicolas).** Der Kalender kommt von einem Anbieter mit CalDAV, sehr
+> wahrscheinlich Infomaniak. Diese Spec bleibt als Idee und Rückfallebene erhalten. Der lauffähige Stack steht in Commit
+> `087a15f`, Datei `stacks/hermes-agent/compose.yaml`.
+
 ## Ziel
 Ein eigener CalDAV-Server (Davis) auf dem VPS ist die gemeinsame Quelle für alle automatischen Termine.
 Hermes schreibt nach Bestätigung hinein, das iPhone liest und bearbeitet live per CalDAV, Proton abonniert

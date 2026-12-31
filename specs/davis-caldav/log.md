@@ -52,3 +52,9 @@
   - AC-5: 40 Fehl-Logins parallel → 21× 401, 19× 429 ✓
 - Nebenbefund: Images-Workflow scheiterte, weil `SOURCE_REPOS_TOKEN` ungültig war; neues Token gesetzt, öffentliche
   Images bauen wieder, private noch 403 (Token-Zugriff auf die drei privaten Repos prüfen).
+
+## 2026-12-31 Ausser Betrieb
+- Entscheid Nicolas: Davis wird nicht gebraucht, nur die Idee bleibt.
+- Vor dem Entfernen geprüft: 0 Benutzer, 0 Kalender, 0 Termine in der Datenbank.
+- Geändert: `davis`, `davis-db` und das Volume aus `stacks/hermes-agent/compose.yaml` entfernt. T-4 bis T-6 entfallen.
+- Bleibt: `br_netfilter` und die Ausnahme-Mechanik im `egress-guard`. Zurzeit nutzt sie kein Container.
