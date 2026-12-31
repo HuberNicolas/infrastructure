@@ -1,5 +1,9 @@
 # Aufgaben: Hermes trägt Termine ein
 
+> **Überholt (2026-12-31):** Davis ist entfernt. Der Kalender kommt zu einem Anbieter (siehe
+> [`kalender-automation.md`](../kalender-automation.md)). Vor T-4 sind Adresse, Benutzer und Passwort-Variable hier
+> anzupassen.
+
 Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 
 ## T-1: ÖV-Skript `oev` mit Tests
