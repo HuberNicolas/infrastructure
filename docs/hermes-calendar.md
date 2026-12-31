@@ -111,6 +111,9 @@ Dependabot does not track npm globals. Check `npm view @ni-c/caldav-mcp version`
 - **Not tested yet:** a real provider (Infomaniak), the Telegram buttons, and the whole workflow with the model.
 - **A travel block is a snapshot.** Delays and timetable changes do not update it.
 - **No tickets**, at most a link to sbb.ch.
+- **The approval request does not show what will be written.** It names only the tool and the server ("MCP tool
+  'create_event' on UNTRUSTED server 'caldav' wants to run"), no title, time or calendar. So you confirm the proposal
+  in the chat, not the actual call. Check the entry in your calendar afterwards.
 - **No deleting** through the tools. Delete or undo entries in your own calendar app.
 - **Calendar texts are untrusted input.** Invitations from others can carry instructions for the model. The approval
   gate covers writes through the MCP server, not the shell.

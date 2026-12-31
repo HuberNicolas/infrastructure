@@ -77,6 +77,7 @@ OpenERZ, Krankenkassen-Check, QR-Rechnungen, Monica, Lern-Coach). Grund: Etappen
 | 2026-12-19 | Ordnernamen im Beispiel von ikmail-sort (ordner-schema Q-1) | Englisch; private `rules.json` deutsch |
 | 2026-12-19 | LLM für Proton-Mails (mail-termine Q-1) | Cloud erlaubt; backend-agnostisch, empfohlen OpenRouter mit ZDR; läuft auf Mac und Ubuntu |
 | 2026-12-31 | Davis oder Kalender beim Anbieter | CalDAV beim Anbieter, sehr wahrscheinlich Infomaniak. Davis ist vom Server und aus dem Repo entfernt, samt Spec (nur noch in der Git-History) |
+| 2026-12-31 | Davis als Idee | Davis (eigener CalDAV-Server) nicht im Betrieb. Idee, Stack und Spec vollständig in Commit `087a15f`; Rückfallebene, falls kein Anbieter mit CalDAV passt |
 
 ## Offene Fragen über alle Repos
 

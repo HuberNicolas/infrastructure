@@ -1,9 +1,5 @@
 # Hermes trägt Termine ein (Kalender und ÖV)
 
-> **Überholt (2026-12-31):** Davis ist entfernt. Der Kalender kommt zu einem Anbieter (siehe
-> [`kalender-automation.md`](../kalender-automation.md)). Vor T-4 sind Adresse, Benutzer und Passwort-Variable hier
-> anzupassen.
-
 ## Ziel
 Nicolas schreibt Hermes in Telegram einen Termin (Text, Screenshot, weitergeleitete Mail, Zugverbindung). Hermes
 schlägt einen Eintrag vor, bei Bedarf mit Reiseblock, und schreibt erst nach einem Ja in den Kalender (CalDAV).
@@ -26,7 +22,7 @@ schlägt einen Eintrag vor, bei Bedarf mit Reiseblock, und schreibt erst nach ei
   `CALDAV_URL`, `CALDAV_USERNAME` und `CALDAV_PASSWORD` kommen aus `/opt/data/.env`. Nur HTTPS, ohne
   `CALDAV_ALLOW_PLAINTEXT`.
   - *Abgelöst am 31.12.2026:* `CALDAV_URL=http://davis:9000/dav/`, `CALDAV_USERNAME=hermes`,
-    `CALDAV_ALLOW_PLAINTEXT=true` (nur Stack-Netz). Grund: Davis ist ausser Betrieb (`specs/davis-caldav`).
+    `CALDAV_ALLOW_PLAINTEXT=true` (nur Stack-Netz). Grund: Davis ist ausser Betrieb (`specs/davis-caldav` in Commit `087a15f`).
 - **FR-3** Das Image enthält ein eigenes ÖV-Werkzeug `oev` (Python-Standardbibliothek), das Verbindungen über
   `https://transport.opendata.ch/v1/connections` sucht und kompakt als JSON und Text ausgibt.
 - **FR-4** Ein Hermes-Skill `kalender` beschreibt den Ablauf: Termin erkennen, Kalender wählen, Reiseblock

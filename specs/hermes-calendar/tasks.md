@@ -1,9 +1,5 @@
 # Aufgaben: Hermes trägt Termine ein
 
-> **Überholt (2026-12-31):** Davis ist entfernt. Der Kalender kommt zu einem Anbieter (siehe
-> [`kalender-automation.md`](../kalender-automation.md)). Vor T-4 sind Adresse, Benutzer und Passwort-Variable hier
-> anzupassen.
-
 Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 
 ## T-1: ÖV-Skript `oev` mit Tests
@@ -58,7 +54,7 @@ Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 ## T-4: Einrichtung am Server und Abnahme (mit Nicolas)
 - [ ] Status
 - **Ziel:** Hermes nutzt Kalender und ÖV im echten Betrieb.
-- **Abhängig von:** T-2, T-3 (*31.12.2026:* nicht mehr von davis-caldav T-4)
+- **Abhängig von:** T-2, T-3 (*31.12.2026:* nicht mehr von davis-caldav T-4, Commit `087a15f`)
 - **Dateien:** `specs/hermes-calendar/log.md`
 - **Schritte:**
   1. Nicolas: neues Image deployen; Einrichtung nach `docs/hermes-calendar.md` (App-Passwort, `.env`, `config.yaml`,
