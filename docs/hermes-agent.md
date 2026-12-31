@@ -97,6 +97,10 @@ No setting makes an agent with a shell and internet access harmless. Within its 
   passwords for anything else.
 - **Reach the whole internet.** It needs to (model, Telegram, web research), so it could also download something or
   send data out. An allowlist of domains would break web research.
+- **Use the calendar past the MCP server.** With the [calendar](hermes-calendar.md) set up, the CalDAV password is in
+  `/opt/data/.env`, owned by the user Hermes runs as. Hermes can read it and write or delete events with plain HTTP
+  requests: neither the missing delete tool nor `trust: untrusted` applies there. So give it its own app password
+  that you can revoke, and never a mail password.
 - **Delete its own data** (memory, sessions, skills). Back up the volume (see Operations).
 - **Spend the credit**, up to the prepaid amount.
 
@@ -177,6 +181,11 @@ Hermes runs tool commands with `terminal.home_mode: real`, so they see the same 
 Setup steps, the daily workflow from the phone and prompts are in the private handbook repository
 `HuberNicolas/vps-dev-handbook`; the skills Claude Code uses (`spec-pipeline`, `decision-log`, `ste-writing`) are in
 `HuberNicolas/claude-skills` and copied to `/opt/data/.claude/` in the volume.
+
+## Calendar
+
+Hermes can read and write a calendar on any CalDAV server and look up public transport connections. Every write needs
+an approval in Telegram. Setup, test and limits: [hermes-calendar.md](hermes-calendar.md).
 
 ## herdr
 

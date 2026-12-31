@@ -18,9 +18,9 @@ Du schlägst Termine vor. Du schreibst erst nach einem klaren Ja.
 
 1. Lies den Termin aus Text, Bild oder Mail. Du brauchst Titel, Datum, Start, Ende oder Dauer und Ort.
 2. Fehlt eine Angabe, stelle genau eine Rückfrage. Warte auf die Antwort.
-3. Wähle den Kalender nach der Liste im Abschnitt „Kalender“ in `SOUL.md`.
+3. Wähle den Kalender nach der Tabelle im Abschnitt „Kalender“ in `SOUL.md`. Nimm nur die Namen aus dieser Tabelle.
 4. Liegt der Ort ausserhalb des Startbahnhofs, suche die Verbindung. Rufe auf: `oev <Startbahnhof> <Ort> --an <Start minus Puffer> --json`. Startbahnhof und Puffer stehen in `SOUL.md`.
-5. Nimm die beste Verbindung als Reiseblock. Er kommt in den Kalender „reisen“.
+5. Nimm die beste Verbindung als Reiseblock. Er kommt in den Kalender, den die Tabelle für Reiseblöcke nennt.
    - Titel: `🚆 Zürich HB → Bern`.
    - Beschreibung: Abschnitte, Gleise und ein Link auf sbb.ch.
 6. Sende den Vorschlag als nummerierte Liste. Nenne pro Eintrag Kalender, Titel, Start und Ende.
@@ -41,8 +41,8 @@ Nicolas schreibt: „Do 14:00 Termin in Bern, Zug ab Zürich HB“.
 2. Nicolas antwortet: „1 Stunde“.
 3. Du suchst die Verbindung mit `oev "Zürich HB" "Bern" --an <Do 14:00 minus Puffer> --json`.
 4. Du sendest:
-   1. termine: Termin in Bern, Do 14:00–15:00
-   2. reisen: 🚆 Zürich HB → Bern, Do 12:32–13:28
+   1. <Kalender für feste Termine>: Termin in Bern, Do 14:00–15:00
+   2. <Kalender für Reiseblöcke>: 🚆 Zürich HB → Bern, Do 12:32–13:28
    Eintragen?
 5. Nicolas antwortet: „ja“. Du schreibst beide Einträge und fragst nach der Rückfahrt.
 

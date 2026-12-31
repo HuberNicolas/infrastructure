@@ -58,11 +58,12 @@ Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 ## T-4: Einrichtung am Server und Abnahme (mit Nicolas)
 - [ ] Status
 - **Ziel:** Hermes nutzt Kalender und ÖV im echten Betrieb.
-- **Abhängig von:** T-2, T-3, davis-caldav T-4
+- **Abhängig von:** T-2, T-3 (*31.12.2026:* nicht mehr von davis-caldav T-4)
 - **Dateien:** `specs/hermes-calendar/log.md`
 - **Schritte:**
-  1. Nicolas: neues Image deployen; `DAVIS_HERMES_PASSWORD` in `/opt/data/.env`; Skill und ausgefüllte SOUL-Teile ins Volume.
-  2. Format von `mcp_servers` prüfen (`hermes mcp --help`, Hermes-Doku) und `config.yaml` eintragen; Abweichung loggen.
+  1. Nicolas: neues Image deployen; Einrichtung nach `docs/hermes-calendar.md` (App-Passwort, `.env`, `config.yaml`,
+     Skill und ausgefüllte SOUL-Teile ins Volume).
+  2. `hermes mcp test caldav` ausführen; Abweichung loggen.
   3. Neustart; AC-4, AC-5, AC-6 in Telegram durchspielen; Ergebnisse loggen.
 - **Nicht tun:** Hermes-Modell oder approvals ändern ohne Rückfrage.
 - **Fertig, wenn:** AC-4 bis AC-6 erfüllt.
@@ -71,6 +72,8 @@ Status: `- [ ]` offen, `- [x]` erledigt, `- [!]` blockiert (Grund in log.md).
 
 ## T-5: Doku
 - [ ] Status
+- *Abgelöst am 31.12.2026* durch HK-1 (anbieterneutral, ohne Abhängigkeit von T-4): `docs/hermes-calendar.md`,
+  siehe log.md. Die Schritte unten bleiben zur Nachvollziehbarkeit.
 - **Ziel:** Einrichtung und Grenzen sind beschrieben.
 - **Abhängig von:** T-4
 - **Dateien:** `docs/hermes-calendar.md` (neu), `docs/hermes-agent.md` (ändern)
