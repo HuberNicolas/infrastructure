@@ -29,7 +29,7 @@ schlägt einen Eintrag vor, bei Bedarf mit Reiseblock, und schreibt erst nach ei
   vorschlagen, auf Bestätigung warten, schreiben, nach Rückfahrt fragen.
 - **FR-5** Eine Vorlage `SOUL.kalender.md` im Repo enthält Platzhalter für Startbahnhof, Puffer, Halbtax/GA und die
   Kalenderliste mit Bedeutung. Die echte Fassung liegt nur im Volume.
-- **FR-6** Die Doku beschreibt Einrichtung (Passwort für `hermes` hinterlegen, `config.yaml`-Eintrag), Test und
+- **FR-6** Die Doku beschreibt Einrichtung (Zugangsdaten hinterlegen, `config.yaml`-Eintrag), Test und
   Grenzen.
 
 ## Nicht-funktionale Anforderungen
