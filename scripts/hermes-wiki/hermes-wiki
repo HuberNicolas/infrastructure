@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Copies chosen notes from this computer to Hermes (/opt/data/knowledge). One way only.
+# What Hermes may read is set in .env next to this script (not committed); template: .env.example.
+# Each run replaces the whole copy, so a path removed from .env also disappears there.
+# Usage: hermes-wiki [-n]     -n: only show what would be sent
+set -euo pipefail
+
+config=$(dirname "$(realpath "$0")")/.env
+[[ -r $config ]] || { echo "Missing $config: copy .env.example to .env and fill it in" >&2; exit 1; }
+# shellcheck source=/dev/null
+. "$config"
+: "${HERMES_HOST:?not set in .env}" "${NOTES_ROOT:?not set in .env}" "${NOTES_ALLOWED?not set in .env}"
+root=$(realpath -e -- "$NOTES_ROOT")
+
+files=$(mktemp)
+trap 'rm -f "$files"' EXIT
+
+while IFS= read -r line || [[ -n $line ]]; do
+  line=${line%$'\r'}
+  [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+  path=$(realpath -e -- "$root/$line") || exit 1
+  [[ $path == "$root"/* ]] || { echo "Outside of $root: $line" >&2; exit 1; }
+  rel=${path#"$root"/}
+  # Markdown only; hidden files and folders and symlinks are skipped
+  (cd "$root" && find "./$rel" -name '.*' -prune -o -type f -name '*.md' -print0) >> "$files"
+done <<< "$NOTES_ALLOWED"
+sort -zu -o "$files" "$files"
+
+echo "Hermes may read:"
+tr '\0' '\n' < "$files" | sed 's|^\./|  |'
+echo "$(tr -cd '\0' < "$files" | wc -c) files"
+[[ ${1:-} == -n ]] && exit 0
+
+read -rp "Send to Hermes and replace the old copy? [y/N] " answer
+[[ $answer == [yYjJ] ]] || { echo "Nothing sent."; exit 0; }
+
+# shellcheck disable=SC2016  # expands on the server
+tar -C "$root" --null -T "$files" -czf - | ssh "$HERMES_HOST" '
+  c=$(docker ps -qf name=^hermes-) && [ -n "$c" ] || { echo "Hermes container not found" >&2; exit 1; }
+  docker exec -i -u hermes "$c" sh -c "
+    set -e
+    cd /opt/data
+    rm -rf knowledge.new
+    mkdir knowledge.new
+    tar -xzf - -C knowledge.new
+    rm -rf knowledge
+    mv knowledge.new knowledge"'
+echo "Done: /opt/data/knowledge"
