@@ -187,6 +187,78 @@ Setup steps, the daily workflow from the phone and prompts are in the private ha
 Hermes can read and write a calendar on any CalDAV server and look up public transport connections. Every write needs
 an approval in Telegram. Setup, test and limits: [hermes-calendar.md](hermes-calendar.md).
 
+## Infomaniak as provider
+
+Hermes can run on a model from Infomaniak's AI Tools instead of OpenRouter, through their OpenAI-compatible API.
+**OpenRouter stays the default of this stack until all four tests below pass.**
+
+**Not tested against Infomaniak:** URL, model names, tool calls, image input, context size and error behaviour. Only
+checked with Hermes v0.21.6 without network and with fake values: these keys resolve to the custom endpoint, the key
+from `.env` and the fallback chain.
+
+1. **Back up the configuration**, this is the way back:
+
+   ```bash
+   ssh root@<server-ip> 'docker exec -u hermes $(docker ps -qf name=^hermes-) cp /opt/data/config.yaml /opt/data/config.yaml.openrouter'
+   ```
+
+2. **API token** into `/opt/data/.env`, typed in hidden. Create one only for Hermes:
+
+   ```bash
+   ssh -t root@<server-ip> 'docker exec -it -u hermes $(docker ps -qf name=^hermes-) bash -c '\''
+     sed -i "/^INFOMANIAK_API_KEY=/d" /opt/data/.env
+     read -rsp "API token: " k; printf "INFOMANIAK_API_KEY=%s\n" "$k" >> /opt/data/.env
+     chmod 600 /opt/data/.env'\'''
+   ```
+
+3. **Model** in `/opt/data/config.yaml`: replace the `model` block, without a fallback for now.
+
+   ```yaml
+   model:
+     provider: custom
+     default: <model>                 # model name as Infomaniak lists it
+     base_url: https://api.infomaniak.com/1/ai/<product_id>/openai
+     key_env: INFOMANIAK_API_KEY      # name of the variable, not the token
+     context_length: <tokens>         # the model's real context window, at least 64000
+   ```
+
+   Hermes rejects a model with less than 64,000 tokens of context. Set `context_length` to the real value: if Hermes
+   cannot find it out, it assumes 256,000.
+
+4. **Restart** the resource in Coolify and run the tests in Telegram, with the [calendar](hermes-calendar.md) set up:
+
+   | Test | Passes if |
+   |---|---|
+   | Answer: send a short question | The model answers |
+   | `list_events`: "What is in my calendar this week?" | The answer matches the calendar |
+   | `create_event`: ask for a test event | An approval request appears; "deny" writes nothing, approving writes the event |
+   | Screenshot: send an appointment confirmation as an image | Date, time and place are right |
+
+   If one fails, go back (below). Images go to the main model too. If it cannot read them, or if you declare it
+   text-only (`supports_vision: false`), Hermes may send them to another provider for which it has a key, such as
+   OpenRouter: check `logs/agent.log` for `Vision auto-detect` after test 4.
+
+5. **Fallback**, only after all four pass:
+
+   ```yaml
+   fallback_providers:
+     - provider: openrouter
+       model: anthropic/claude-haiku-5.5   # uses OPENROUTER_API_KEY
+   ```
+
+   Hermes switches to it on rate limits, overload, timeouts, connection errors and errors that a retry does not fix
+   (such as a wrong token or product ID), and says so (`⚠️ Model fallback`). **The fallback sends the whole
+   conversation, including calendar entries, to another provider.** Leave the block out if that is not acceptable; Hermes
+   then stops answering when Infomaniak fails.
+
+**Way back** to OpenRouter, then restart:
+
+```bash
+ssh root@<server-ip> 'docker exec -u hermes $(docker ps -qf name=^hermes-) cp /opt/data/config.yaml.openrouter /opt/data/config.yaml'
+```
+
+This also undoes every other change to `config.yaml` since the backup. If you do not keep Infomaniak, revoke the token.
+
 ## herdr
 
 [herdr](https://github.com/herdrdev/herdr) (Apache-2.0) is a terminal multiplexer for coding agents: Claude Code and
