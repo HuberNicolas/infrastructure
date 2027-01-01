@@ -2,7 +2,7 @@
 
 # Infrastructure
 
-**Hosting for my university projects: one Contabo server, Coolify, and images built in GitHub Actions.**
+**Hosting for my university and personal projects: one Contabo server, Coolify, and images built in GitHub Actions.**
 
 ![Contabo](https://img.shields.io/badge/Contabo-Cloud_VPS-1C5DA8)
 ![Ubuntu](https://img.shields.io/badge/Ubuntu_24.04-E95420?logo=ubuntu&logoColor=white)
@@ -21,6 +21,7 @@
 | **Tower Defense Remastered** | The 2021 game, rewritten in 2026 | Vite · React 19 · TypeScript (static) | `towers.<domain>` |
 | **OkCupid Explorer** | Group project, UZH, 2022, rebuilt in 2026 | Vite · Vue 3 · ECharts (static) | `okcupid-explorer.<domain>` |
 | **SupplyManager** | ComBaCaL, UZH, rebuilt in 2026 | Vue 3 · FastAPI · SQLite · CouchDB | `supplymanager.<domain>` |
+| **Threat Radar** | OSINT situation picture, work in progress, behind a login | Web frontend · API backend | `threat-radar.<domain>` |
 
 Also on the server, not public: [Hermes Agent](https://github.com/NousResearch/hermes-agent), a personal AI agent
 reached through Telegram, contained to its own container and the internet ([concept and security model](docs/hermes-agent.md)).
@@ -31,30 +32,33 @@ reached through Telegram, contained to its own container and the internet ([conc
 ```mermaid
 flowchart LR
     subgraph github[GitHub]
-        src["App repositories<br/><sub>sdg-tag-heroes · tower-defense-remastered<br/>okcupid-explorer</sub>"]
+        src["App repositories<br/><sub>sdg-tag-heroes · tower-defense-remastered<br/>okcupid-explorer · supplymanager · threat-radar</sub>"]
         infra["This repository<br/><sub>images/ · stacks/ · bootstrap/</sub>"]
         actions["Actions: Images<br/><sub>build · SBOM · provenance</sub>"]
         ghcr[("GHCR<br/><sub>ghcr.io/hubernicolas/*</sub>")]
     end
 
     subgraph server["Contabo Cloud VPS 6 · EU"]
-        fw{{"ufw + DOCKER-USER<br/><sub>22 · 80 · 443</sub>"}}
+        fw{{"ufw + DOCKER-USER<br/><sub>22 · 80 · 443 · 51820 (VPN)</sub>"}}
         traefik["Traefik<br/><sub>TLS via Let's Encrypt</sub>"]
         coolify["Coolify"]
         tdr["tower-defense-remastered<br/>okcupid-explorer<br/><sub>nginx</sub>"]
         sdg["sdg-tag-heroes<br/><sub>frontend · api · mariadb<br/>mongodb · qdrant</sub>"]
+        sm["supplymanager<br/><sub>frontend · backend · couchdb · cht</sub>"]
+        tr["threat-radar<br/><sub>frontend · backend</sub>"]
+        hermes["hermes-agent<br/><sub>no public port</sub>"]
     end
 
     src -- "push → dispatch" --> actions
     infra --> actions
     actions -- push --> ghcr
-    actions -- "deploy webhook" --> coolify
+    actions -. "deploy webhook (optional)" .-> coolify
     coolify -- "pull + compose up" --> ghcr
     coolify -. "stacks/*/compose.yaml" .-> infra
-    fw --> traefik --> tdr & sdg
+    fw --> traefik --> tdr & sdg & sm & tr
 ```
 
-**One server, one control plane.** Three small, low-traffic apps do not need Kubernetes or a managed database. A
+**One server, one control plane.** A few small, low-traffic apps do not need Kubernetes or a managed database. A
 single VPS with [Coolify](https://coolify.io) gives git-driven deployments, automatic HTTPS, per-app
 environment variables and logs, and costs a few euros a month. Moving an app elsewhere later is easy, because every
 app is a plain Docker Compose file.
@@ -64,7 +68,7 @@ GHCR, tagged with the source commit (`sha-1a2b3c4`) and `latest`. The server onl
 Nuxt build alone needs 4 GB of heap) off the machine that runs three databases, makes deployments fast, and turns
 rollbacks into changing one tag. Images get an SBOM and a signed build provenance attestation.
 
-**The app repositories stay untouched.** They are archived study projects. Production Dockerfiles that the
+**The app repositories stay untouched.** Production Dockerfiles that the
 repositories lack live in [`images/`](images): the SDG Tag Heroes API, and one shared image for static Vite apps
 (Tower Defense Remastered, OkCupid Explorer). The ones that exist are used as they are. [`images/catalog.json`](images/catalog.json) maps every image to its repository, context and
 Dockerfile.
@@ -76,7 +80,7 @@ the same script; the stacks and images do not change.
 
 **Private by default.** Only ports 22, 80, 443 and 51820 (WireGuard) are open (SSH optionally limited to your IP). Docker publishes
 container ports past `ufw`, so the script also blocks the Coolify ports (8000, 6001, 6002) in Docker's `DOCKER-USER`
-chain; the dashboard is reached through an SSH tunnel until it has its own domain. The databases have no published
+chain; the dashboard is reached through an SSH tunnel or the [VPN](docs/vpn.md) until it has its own domain. The databases have no published
 ports and are reachable only inside their stack network. Containers labelled `infrastructure.egress=internet-only`
 (Hermes Agent) are limited to the internet: the same script keeps them away from the server itself and from every
 private network. Secrets are generated by Coolify
@@ -86,9 +90,9 @@ private network. Secrets are generated by Coolify
 
 | Not used | Why |
 |---|---|
-| Kubernetes, Nomad | One server, three apps: the operational cost would dwarf the apps |
+| Kubernetes, Nomad | One server, a handful of apps: the operational cost would dwarf the apps |
 | Managed databases | They would cost several times the server |
-| Separate staging | Archived projects without active development; roll back by tag instead |
+| Separate staging | Small projects with little traffic; roll back by tag instead |
 | Terraform / OpenTofu | One long-lived server, ordered once; a provisioning tool would manage a single resource |
 | Hyperscalers (AWS, DigitalOcean, Scaleway) | Three to five times the price for the same RAM |
 
@@ -115,9 +119,10 @@ Memory budget on the 12 GB server (limits in the compose files):
 | SDG Tag Heroes: MariaDB · MongoDB · Qdrant · frontend | 1 · 2 · 1.5 · 0.25 GB |
 | Tower Defense Remastered · OkCupid Explorer | 32 MB each |
 | SupplyManager: frontend · backend · CouchDB, CHT, demo-data | 64 MB · 512 MB · 3 × 256 MB (≈ 1.3 GB) |
-| Hermes Agent (the model runs at the provider) | 2 GB |
+| Threat Radar: frontend · backend | 128 MB · 1 GB |
+| Hermes Agent (the model runs at the provider) | 4 GB |
 
-The limits are ceilings, not reservations; the real use is lower, and 4 GB of swap absorbs peaks.
+The limits are ceilings, not reservations. Together they exceed the 12 GB; the real use is far lower, and 4 GB of swap absorbs peaks.
 
 ## Repository structure
 
@@ -126,9 +131,10 @@ The limits are ceilings, not reservations; the real use is lower, and 4 GB of sw
 | [`bootstrap/setup.sh`](bootstrap/setup.sh) | Turns a fresh Ubuntu 24.04 server into a Coolify host, with firewall, egress guard and VPN |
 | [`stacks/`](stacks) | One Docker Compose file per app, deployed by Coolify |
 | [`images/`](images) | [`catalog.json`](images/catalog.json) of all images, and the Dockerfiles the app repositories lack |
-| [`.github/workflows/images.yml`](.github/workflows/images.yml) | Build, push and deploy |
+| [`scripts/hermes-wiki/`](scripts/hermes-wiki) | Copies chosen local notes to Hermes, one way; the selection stays in a local `.env` |
+| [`.github/workflows/images.yml`](.github/workflows/images.yml) | Build, push and (if enabled) deploy |
 | [`.github/workflows/validate.yml`](.github/workflows/validate.yml) | shellcheck, `docker compose config`, hadolint |
-| [`docs/`](docs) | [Deploying an app](docs/deploying-an-app.md) · [Hermes Agent](docs/hermes-agent.md) · [Hermes ideas](docs/hermes-ideas.md) · [VPN](docs/vpn.md) · [Loading the SDG Tag Heroes data](docs/sdg-tag-heroes-data.md) |
+| [`docs/`](docs) | [Deploying an app](docs/deploying-an-app.md) · [Hermes Agent](docs/hermes-agent.md) · [Hermes calendar](docs/hermes-calendar.md) · [Hermes ideas](docs/hermes-ideas.md) · [VPN](docs/vpn.md) · [Loading the SDG Tag Heroes data](docs/sdg-tag-heroes-data.md) |
 
 ## Setup
 
@@ -137,7 +143,8 @@ The limits are ceilings, not reservations; the real use is lower, and 4 GB of sw
 - A VPS with Ubuntu 24.04 and at least 8 GB RAM (here: Contabo Cloud VPS 6, EU location, NVMe storage, no control
   panel)
 - A domain whose DNS you control
-- The app repositories on GitHub: `sdg-tag-heroes`, `tower-defense-remastered`, `okcupid-explorer`
+- The app repositories on GitHub: `sdg-tag-heroes`, `tower-defense-remastered`, `okcupid-explorer`, and the private
+  `combacal-supplymanager`, `combacal-cht-mock` and `threat-radar`
 
 ### 1. Prepare the server
 
@@ -184,6 +191,7 @@ One wildcard record covers all apps and the Coolify dashboard:
 | Kind | Name | Value |
 |---|---|---|
 | Variable | `COOLIFY_URL` | `https://coolify.<domain>` |
+| Variable | `COOLIFY_DEPLOY_ENABLED` | `true` turns on the deploy job; without it, the workflow only builds and pushes |
 | Secret | `COOLIFY_TOKEN` | The Coolify API token |
 | Secret | `SOURCE_REPOS_TOKEN` | Only while app repositories are private: fine-grained token, *Contents: read* on them |
 
@@ -201,15 +209,18 @@ step by step guide, including the pitfalls (domain fields, saving variables, dep
 | SDG Tag Heroes | `/stacks/sdg-tag-heroes/compose.yaml` | frontend → `https://sdg-tag-heroes.<domain>`, api → `https://sdg-tag-heroes-api.<domain>` | `sdg-tag-heroes` |
 | Tower Defense Remastered | `/stacks/tower-defense-remastered/compose.yaml` | game → `https://towers.<domain>` | `tower-defense-remastered` |
 | OkCupid Explorer | `/stacks/okcupid-explorer/compose.yaml` | app → `https://okcupid-explorer.<domain>` | `okcupid-explorer` |
+| SupplyManager | `/stacks/supplymanager/compose.yaml` | frontend → `https://supplymanager.<domain>` | `supplymanager` |
+| Threat Radar | `/stacks/threat-radar/compose.yaml` | frontend → `https://threat-radar.<domain>` | `threat-radar` |
 | Hermes Agent | `/stacks/hermes-agent/compose.yaml` | none | `hermes-agent` |
 
-Ports for the domains: 8080 for the static apps, 3000 for the frontend, 8001 for the API. Hermes Agent needs a one-time setup after its first deployment: [docs/hermes-agent.md](docs/hermes-agent.md#setup). Set the environment variables of SDG Tag Heroes from
+Ports for the domains: 8080 for the static apps, SupplyManager and Threat Radar; 3000 for the SDG Tag Heroes frontend, 8001 for its API. Threat Radar starts only with `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` set. Hermes Agent needs a one-time setup after its first deployment: [docs/hermes-agent.md](docs/hermes-agent.md#setup). Set the environment variables of SDG Tag Heroes from
 [`stacks/sdg-tag-heroes/.env.example`](stacks/sdg-tag-heroes/.env.example), deploy, then
 [load its data](docs/sdg-tag-heroes-data.md).
 
 ### 6. Deploy on push in the app repositories (optional)
 
-A workflow in an app repository asks this repository to build and deploy. It needs a secret `INFRA_DISPATCH_TOKEN`
+A workflow in an app repository asks this repository to build, and to deploy if `COOLIFY_DEPLOY_ENABLED` is `true`
+(step 4). Otherwise, redeploy the resource in Coolify after the build. The workflow needs a secret `INFRA_DISPATCH_TOKEN`
 (fine-grained token, *Contents: read and write* on this repository only):
 
 ```yaml
@@ -234,7 +245,7 @@ jobs:
 | Task | How |
 |---|---|
 | Add an app | [Deploying an app](docs/deploying-an-app.md) |
-| Deploy a new version | Push to the app repository (with step 6), or run the Images workflow |
+| Deploy a new version | Push to the app repository (with step 6) or run the Images workflow; then redeploy in Coolify, unless `COOLIFY_DEPLOY_ENABLED` is `true` |
 | Roll back | Coolify → resource → Environment: `IMAGE_TAG=sha-<commit>`, redeploy |
 | Logs, shell, restart | Coolify → resource → service |
 | Database access | `docker exec` on the server, see [docs](docs/sdg-tag-heroes-data.md); nothing is exposed publicly |
